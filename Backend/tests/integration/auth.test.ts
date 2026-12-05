@@ -1,0 +1,289 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer, type AddressInfo } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+import { PrismaClient } from "@prisma/client";
+import { Redis } from "ioredis";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const auth = "/api/v1/auth";
+const emails: string[] = [];
+let api: ReturnType<typeof request>;
+let db: PrismaClient | undefined;
+let cache: Redis | undefined;
+let server: ChildProcess | undefined;
+let serverOutput = "";
+
+function credentials() {
+  const email = `auth-${randomUUID()}@yourMate.test`;
+  emails.push(email);
+  return {
+    email,
+    firstName: "River",
+    lastName: "Chen",
+    password: randomBytes(24).toString("base64url"),
+  };
+}
+
+function cookieHeader(headers: unknown): string[] {
+  if (typeof headers === "string") return [headers];
+  if (Array.isArray(headers) && headers.every((entry) => typeof entry === "string")) {
+    return headers as string[];
+  }
+  throw new Error("Expected Set-Cookie headers");
+}
+
+function sessionCookies(headers: unknown) {
+  const entries = cookieHeader(headers);
+  function get(name: string): string {
+    const entry = entries.find((line) => line.startsWith(`${name}=`));
+    if (!entry) throw new Error(`Missing ${name} cookie`);
+    return entry.slice(name.length + 1).split(";")[0] ?? "";
+  }
+  const access = get("access_token");
+  const refresh = get("refresh_token");
+  const csrf = get("csrf_token");
+  return {
+    access,
+    refresh,
+    csrf,
+    header: `access_token=${access}; refresh_token=${refresh}; csrf_token=${csrf}`,
+  };
+}
+
+function refreshWith(session: ReturnType<typeof sessionCookies>) {
+  return api.post(`${auth}/refresh`)
+    .set("Cookie", session.header)
+    .set("X-CSRF-Token", session.csrf);
+}
+
+async function localPort(): Promise<number> {
+  const probe = createServer();
+  const listening = once(probe, "listening");
+  probe.listen(0, "127.0.0.1");
+  await listening;
+  const port = (probe.address() as AddressInfo).port;
+  await new Promise<void>((resolve, reject) => {
+    probe.close((error) => error ? reject(error) : resolve());
+  });
+  return port;
+}
+
+async function clearLoginCounters(): Promise<void> {
+  if (!cache) return;
+  // DB 15 on the local Compose service is reserved for integration tests.
+  // Only delete this middleware's keys; never FLUSHDB.
+  let cursor = "0";
+  do {
+    const [next, keys] = await cache.scan(cursor, "MATCH", "yourMate:login:*", "COUNT", 100);
+    cursor = next;
+    if (keys.length > 0) await cache.del(...keys);
+  } while (cursor !== "0");
+}
+
+function loopbackEndpoint(raw: string, databasePath: string): URL {
+  const url = new URL(raw);
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+    url.pathname !== databasePath) {
+    throw new Error(`Use a local test service with path ${databasePath}; refusing ${url.hostname}${url.pathname}`);
+  }
+  return url;
+}
+
+beforeAll(async () => {
+  const databaseUrl = process.env.TEST_DATABASE_URL;
+  const redisUrl = process.env.TEST_REDIS_URL;
+  if (!databaseUrl || !redisUrl) {
+    throw new Error("Set TEST_DATABASE_URL and TEST_REDIS_URL using the Batch 3 checks");
+  }
+  loopbackEndpoint(databaseUrl, "/yourMate_test");
+  loopbackEndpoint(redisUrl, "/15");
+
+  db = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+  await db.$connect();
+  cache = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1 });
+  await cache.connect();
+  await clearLoginCounters();
+
+  const port = await localPort();
+  const base = `http://127.0.0.1:${port}`;
+  api = request(base);
+
+  // Vitest can run in Node. The real API must run in Bun for Bun.password.
+  server = spawn("bun", ["src/server.ts"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      NODE_ENV: "test",
+      PORT: String(port),
+      DATABASE_URL: databaseUrl,
+      REDIS_URL: redisUrl,
+      JWT_SECRET: randomBytes(48).toString("base64url"),
+      REFRESH_SECRET: randomBytes(48).toString("base64url"),
+      CSRF_SECRET: randomBytes(48).toString("base64url"),
+      SEED_CUSTOMER_PASSWORD: randomBytes(24).toString("base64url"),
+      SEED_STAFF_PASSWORD: randomBytes(24).toString("base64url"),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  const capture = (chunk: Buffer) => {
+    serverOutput = (serverOutput + chunk.toString()).slice(-4000);
+  };
+  server.stdout?.on("data", capture);
+  server.stderr?.on("data", capture);
+  let startError: Error | undefined;
+  server.once("error", (err) => { startError = err; });
+
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    if (startError) throw startError;
+    if (server.exitCode !== null || server.signalCode !== null) {
+      throw new Error(`Bun API exited during startup:\n${serverOutput}`);
+    }
+    try {
+      const readiness = await api.get("/api/v1/readyz").timeout(1000);
+      if (readiness.status === 200) return;
+    } catch {
+      // A connection refusal is expected before app.listen completes.
+    }
+    await delay(100);
+  }
+  throw new Error(`Bun API did not become ready:\n${serverOutput}`);
+}, 25_000);
+
+afterAll(async () => {
+  try {
+    if (server?.pid && server.exitCode === null && server.signalCode === null) {
+      const child = server;
+      const exited = once(child, "exit");
+      const timer = setTimeout(() => child.kill("SIGKILL"), 5000);
+      try {
+        child.kill("SIGTERM");
+        await exited;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    if (db && emails.length > 0) {
+      const users = await db.user.findMany({
+        where: { email: { in: emails } },
+        select: { id: true },
+      });
+      const ids = users.map((user) => user.id);
+      await db.$transaction([
+        db.refreshSession.deleteMany({ where: { userId: { in: ids } } }),
+        db.user.deleteMany({ where: { id: { in: ids } } }),
+      ]);
+    }
+  } finally {
+    cache?.disconnect();
+    await db?.$disconnect();
+  }
+}, 15_000);
+
+describe.sequential("yourMate cookie authentication", () => {
+  it("registers a customer, sets scoped cookies, and returns only the public profile", async () => {
+    const input = credentials();
+    const response = await api.post(`${auth}/register`).send(input).expect(201);
+    const lines = cookieHeader(response.headers["set-cookie"]);
+    const session = sessionCookies(lines);
+
+    expect(response.body.user).toEqual({
+      id: expect.any(String),
+      email: input.email,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      role: "CUSTOMER",
+    });
+    expect(response.body).toEqual({ user: response.body.user });
+    const access = lines.find((line) => line.startsWith("access_token="));
+    const refresh = lines.find((line) => line.startsWith("refresh_token="));
+    const csrf = lines.find((line) => line.startsWith("csrf_token="));
+    expect(access).toMatch(/;\s*HttpOnly/i);
+    expect(access).toMatch(/;\s*Path=\/;/i);
+    expect(access).toMatch(/;\s*Max-Age=900;/i);
+    expect(refresh).toMatch(/;\s*HttpOnly/i);
+    expect(refresh).toMatch(/;\s*Path=\/api\/v1\/auth;/i);
+    expect(refresh).toMatch(/;\s*Max-Age=2592000;/i);
+    expect(csrf).not.toMatch(/;\s*HttpOnly/i);
+    for (const line of lines) expect(line).toMatch(/;\s*SameSite=Lax/i);
+
+    const me = await api.get(`${auth}/me`)
+      .set("Cookie", `access_token=${session.access}`)
+      .expect(200);
+    expect(me.body).toEqual(response.body);
+  });
+
+  it("rejects a short password without creating an account", async () => {
+    const input = credentials();
+    await api.post(`${auth}/register`)
+      .send({ ...input, password: "short" })
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(422);
+    expect(await db!.user.count({ where: { email: input.email } })).toBe(0);
+  });
+
+  it("rejects bad credentials and accepts a valid login", async () => {
+    await clearLoginCounters();
+    const input = credentials();
+    await api.post(`${auth}/register`).send(input).expect(201);
+    await api.post(`${auth}/login`)
+      .send({ email: input.email, password: `${input.password}x` })
+      .expect(401);
+    const loggedIn = await api.post(`${auth}/login`)
+      .send({ email: input.email, password: input.password })
+      .expect(200);
+    expect(loggedIn.body.user.email).toBe(input.email);
+    expect(sessionCookies(loggedIn.headers["set-cookie"]).refresh).toMatch(/^[\w-]{43}$/);
+  });
+
+  it("rotates a refresh token and revokes its successor if the old token is replayed", async () => {
+    const response = await api.post(`${auth}/register`).send(credentials()).expect(201);
+    const original = sessionCookies(response.headers["set-cookie"]);
+    const rotated = await refreshWith(original).expect(200);
+    const successor = sessionCookies(rotated.headers["set-cookie"]);
+    expect(successor.refresh).not.toBe(original.refresh);
+
+    await refreshWith(original).expect(401);
+    await refreshWith(successor).expect(401);
+  });
+
+  it("rejects missing and mismatched CSRF headers before consuming a refresh token", async () => {
+    const response = await api.post(`${auth}/register`).send(credentials()).expect(201);
+    const session = sessionCookies(response.headers["set-cookie"]);
+    await api.post(`${auth}/refresh`).set("Cookie", session.header).expect(403);
+    await api.post(`${auth}/refresh`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", "incorrect")
+      .expect(403);
+    await refreshWith(session).expect(200);
+  });
+
+  it("requires authentication for admin routes and rejects a customer before route dispatch", async () => {
+    await api.get("/api/v1/admin/orders").expect(401);
+    const response = await api.post(`${auth}/register`).send(credentials()).expect(201);
+    const session = sessionCookies(response.headers["set-cookie"]);
+    await api.get("/api/v1/admin/orders")
+      .set("Cookie", `access_token=${session.access}`)
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(403);
+  });
+
+  it("logs out only with CSRF proof and invalidates the refresh family", async () => {
+    const response = await api.post(`${auth}/register`).send(credentials()).expect(201);
+    const session = sessionCookies(response.headers["set-cookie"]);
+    await api.post(`${auth}/logout`).set("Cookie", session.header).expect(403);
+    const loggedOut = await api.post(`${auth}/logout`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .expect(204);
+    const expired = cookieHeader(loggedOut.headers["set-cookie"]);
+    for (const name of ["access_token", "refresh_token", "csrf_token"]) {
+      expect(expired.find((line) => line.startsWith(`${name}=;`))).toMatch(/Expires=/i);
+    }
+    await refreshWith(session).expect(401);
+  });
+});

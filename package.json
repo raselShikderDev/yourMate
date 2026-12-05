@@ -1,0 +1,23 @@
+{
+  "name": "yourMate-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "Backend",
+    "Frontend"
+  ],
+  "scripts": {
+    "dev:backend": "bun --filter backend dev",
+    "dev:frontend": "bun --filter frontend dev",
+    "build:backend": "bun --filter backend build",
+    "build:frontend": "bun --filter frontend build",
+    "lint": "bun --filter \"*\" lint",
+    "test": "bun --filter backend test",
+    "docker:up": "docker compose -f compose.dev.yml up -d",
+    "docker:down": "docker compose -f compose.dev.yml down",
+    "docker:logs": "docker compose -f compose.dev.yml logs -f"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}
