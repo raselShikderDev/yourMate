@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { logger } from "./logger.js";
-import { env } from "../config/env.js";
+import { databaseUrl, env } from "../config/env.js";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -9,6 +9,7 @@ declare global {
 
 function createPrismaClient(): PrismaClient {
   const client = new PrismaClient({
+    datasourceUrl: databaseUrl,
     log:
       env.NODE_ENV === "development"
         ? [

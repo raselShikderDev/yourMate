@@ -1,7 +1,7 @@
 import { PrismaClient, ProductStatus, Role } from "@prisma/client";
-import { env } from "../src/config/env.js";
+import { databaseUrl, env } from "../src/config/env.js";
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({ datasourceUrl: databaseUrl });
 
 const categories = [
   { slug: "workspace", name: "Workspace", description: "Thoughtful essentials for focused work." },

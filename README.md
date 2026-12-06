@@ -18,6 +18,8 @@ docker compose -f compose.dev.yml up -d
 
 ### 2. Setup Backend
 
+The backend and seed script use `NEON_DATABASE_URL` when available, falling back to `DATABASE_URL`. In test mode they use `DATABASE_URL` only. Prisma CLI commands read `DATABASE_URL` directly from the schema, so verify its target before running a migration; it may differ from the backend's Neon database. The storefront still uses fixtures until the frontend services are connected to the API.
+
 ```bash
 cd Backend
 bun install
