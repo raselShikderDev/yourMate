@@ -18,11 +18,11 @@ checkoutRoutes.post(
     if (req.cookies?.access_token !== undefined) {
       return requireAuth(req, res, next);
     }
-    next();
+    return next();
   },
   (req, res, next) => {
     if (res.locals.auth) return requireCustomer(req, res, next);
-    next();
+    return next();
   },
   requireCsrf,
   validate(checkoutSchema),
