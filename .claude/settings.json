@@ -29,7 +29,8 @@
     ]
   },
   "statusLine": {
-    "type": "git"
+    "type": "command",
+    "command": "git status --short"
   },
   "project": {
     "name": "yourMate",

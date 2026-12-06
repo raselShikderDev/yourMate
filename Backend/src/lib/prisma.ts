@@ -21,13 +21,11 @@ function createPrismaClient(): PrismaClient {
   });
 
   if (env.NODE_ENV === "development") {
-    // @ts-expect-error Prisma event typing
     client.$on("query", (e: { query: string; params: string; duration: number }) => {
       logger.debug({ query: e.query, durationMs: e.duration }, "Database query executed");
     });
   }
 
-  // @ts-expect-error Prisma event typing
   client.$on("error", (e: { message: string }) => {
     logger.error({ error: e.message }, "Prisma database error encountered");
   });
