@@ -183,7 +183,7 @@ async function createFixtures(db: PrismaClient) {
 
     async function makeOrder(status: "PENDING" | "CONFIRMED") {
       const [sequence] = await tx.$queryRaw<Array<{ number: string }>>`
-        SELECT nextval('yourMate_order_number_seq')::text AS "number"
+        SELECT nextval('"yourMate_order_number_seq"')::text AS "number"
       `;
       if (!sequence) throw new Error("Order sequence returned no value");
 

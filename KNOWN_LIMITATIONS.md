@@ -34,6 +34,4 @@ Checkout uses a simulated payment record. An order marked paid does **not** mean
 - Check actual order-detail JSON against frontend nested address and item types before switching order services.
 - Verify production cookie security, trusted proxy and HTTPS settings, CORS origin, secrets, database backup and recovery, migrations, observability, and rate-limit behavior in the deployment environment.
 - Run type-checks, builds, unit tests, integration tests, and browser accessibility checks locally. These checks have not been run in this conversation.
-- Verify the PostgreSQL migration history contains and has applied the inventory CHECK constraint and `yourMate_order_number_seq`. An empty `Backend/prisma/constraints.sql` does not provide either invariant.
-
-No Git commit or GitHub push has been performed in this conversation.
+- Review and test the Prisma migration history against an isolated copy before deployment. Existing databases without migration history must be verified and baselined explicitly; see the README. No migration or baselining was applied during preparation.

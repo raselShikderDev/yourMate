@@ -76,7 +76,7 @@ export async function completeKey(
 
 export async function nextOrderNumber(tx: Prisma.TransactionClient): Promise<string> {
   const rows = await tx.$queryRaw<Array<{ number: bigint }>>`
-    SELECT nextval('yourMate_order_number_seq') AS "number"
+    SELECT nextval('"yourMate_order_number_seq"') AS "number"
   `;
   const row = rows[0];
   if (!row) throw new InternalServerError("Could not generate an order number");
