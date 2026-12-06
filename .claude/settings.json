@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm test)",
+      "Bash(bun test)",
+      "Bash(bun run dev)",
+      "Bash(bun run build)",
+      "Bash(git status)",
+      "Bash(git diff)",
+      "Bash(git log)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr view *)",
+      "Bash(gh issue *)",
+      "Bash(rm -rf *)",
+      "Bash(mkdir -p *)",
+      "Bash(touch *)",
+      "Bash(cp *)",
+      "Bash(mv *)"
+    ],
+    "deny": [
+      "Bash(rm -rf *)",
+      "Bash(mkdir -p *)",
+      "Bash(touch *)",
+      "Bash(cp *)",
+      "Bash(mv *)"
+    ]
+  },
+  "statusLine": {
+    "type": "git"
+  },
+  "project": {
+    "name": "yourMate",
+    "description": "ShopMate e-commerce application",
+    "repository": "https://github.com/raselShikderDev/yourMate.git",
+    "allowFileOperations": true
+  }
+}

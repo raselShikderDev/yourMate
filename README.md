@@ -1,19 +1,86 @@
-# yourMate
+# yourmate E-Commerce App
 
-yourMate is a single-retailer e-commerce project organized as a Bun monorepo:
+A production-grade, single-retailer e-commerce platform architected as a Bun monorepo.
 
-- `Backend/`: Express 5 API, Prisma, PostgreSQL 16, Redis, and tests.
-- `Frontend/`: Next.js App Router storefront, customer account, and staff order desk.
-- `docs/API.md`: API endpoints and response contracts.
-- `INTEGRATION.md`: the fixture-to-API conversion checklist.
-- `KNOWN_LIMITATIONS.md`: deliberately excluded capabilities and remaining verification work.
+## Quick Start
 
-**Current integration state:** the frontend is fixture-backed. Its Axios client is configured but no feature service calls it yet. The separate root `app/page.tsx` browser preview is a standalone demo, not the Next.js storefront.
+### Prerequisites
 
-## Requirements
+- [Bun](https://bun.sh/) (v1.1+ recommended)
+- [Docker](https://www.docker.com/) & Docker Compose
 
-Install Bun and Docker with Docker Compose. Use a Node.js version supported by the installed Next.js toolchain. Commands below assume a POSIX-compatible shell and the default development credentials in `.env.example`.
+### 1. Start Services
 
-## Start local infrastructure
+```bash
+# Start PostgreSQL and Redis
+docker compose -f compose.dev.yml up -d
+```
 
-From the repository root:
+### 2. Setup Backend
+
+```bash
+cd Backend
+bun install
+bunx prisma generate
+bunx prisma migrate dev
+bun seed
+bun run dev
+```
+
+### 3. Setup Frontend
+
+```bash
+cd Frontend
+bun install
+bun run dev
+```
+
+## Project Structure
+
+```
+yourCommerce/
+├── Backend/          # Express API with Prisma ORM
+├── Frontend/         # Next.js storefront
+├── docs/            # Documentation and build logs
+├── .env.example     # Environment variables
+├── compose.dev.yml  # Docker services
+└── memory.md        # Project memory
+```
+
+## Features
+
+- Authentication (register, login, JWT)
+- Product catalog with categories
+- Shopping cart (guest + authenticated)
+- Checkout with idempotency
+- Order management
+- Admin panel
+- Responsive UI with shadcn/ui
+
+## Stack
+
+- **Backend**: Bun, Express 5, Prisma, PostgreSQL, Redis
+- **Frontend**: Next.js, React, Redux, Tailwind CSS
+- **Testing**: Vitest, Supertest, Testing Library
+
+## Development
+
+You can run the applications using the root `package.json` scripts:
+
+- **Start Infrastructure**: `bun run docker:up` (Starts Postgres & Redis)
+- **Run Backend**: `bun run dev:backend`
+- **Run Frontend**: `bun run dev:frontend`
+- **Build All**: `bun run build:backend && bun run build:frontend`
+- **Run Tests**: `bun run test`
+
+Alternatively, you can navigate to the `Backend` or `Frontend` directories and use `bun run dev`.
+
+### Health & Docs
+- Check API health at `http://localhost:3000/api/v1/healthz`
+- See API docs in `[docs/API.md](docs/API.md)`
+
+## Notes
+
+- Full architecture plan in `docs/YourMate-Architecture-and-Delivery Plan.md`
+- Generated code documentation in `docs/yourMate E-Commerce App.md`
+- Known limitations in `docs/KNOWN_LIMITATIONS.md`

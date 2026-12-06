@@ -16,11 +16,16 @@ out/
 .env.test.local
 .env.production.local
 *.env
+.env**
+.env.*
 
 # Keep example files
-!.env.example
-!Backend/.env.example
-!Frontend/.env.example
+.env.example
+Backend/.env.example
+Frontend/.env.example
+.env.example
+Backend/.env
+Frontend/.env.example
 
 # Logs
 logs/
