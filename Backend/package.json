@@ -12,6 +12,7 @@
     "prisma:migrate": "bunx prisma migrate dev",
     "seed": "bun prisma/seed.ts",
     "test": "vitest run",
+    "test:integration:isolated": "sh tests/run-isolated-integration.sh",
     "test:watch": "vitest"
   },
   "dependencies": {

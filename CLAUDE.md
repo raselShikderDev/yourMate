@@ -126,6 +126,13 @@ cd Backend
 bun test
 ```
 
+The integration suites require a separate PostgreSQL database and Redis instance.
+With Docker Compose available, `bun run test:integration:isolated` from `Backend`
+starts loopback-only temporary services on ports 55432 and 56379, applies the
+migrations, runs the suites serially, and removes the containers afterward.
+The test database and cache are disposable; do not point these tests at shared
+or production services. Ports must be free before running the command.
+
 ### Frontend Tests
 ```bash
 cd Frontend
