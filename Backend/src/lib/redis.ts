@@ -60,7 +60,7 @@ function createRedisClient(): Redis {
 
   const client = new Redis(env.REDIS_URL, {
     maxRetriesPerRequest: 3,
-    tls: isTls ? { rejectUnauthorized: false } : undefined,
+    tls: isTls ? {} : undefined,
     retryStrategy(times) {
       if (times > 5) {
         return null; // Stop infinite reconnect loops if credentials fail

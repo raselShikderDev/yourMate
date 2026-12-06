@@ -13,8 +13,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="bg-background">
       <body>
+        <div className="bg-accent px-4 py-2 text-center text-sm leading-6 text-accent-foreground">
+          Demo mode: data resets on refresh, sign-in is simulated, and no payments are collected.
+        </div>
         <Providers>{children}</Providers>
       </body>
     </html>

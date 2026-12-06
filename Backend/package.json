@@ -2,6 +2,7 @@
   "name": "backend",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "bun --watch src/server.ts",
     "build": "bun build src/server.ts --outdir dist --target bun",
@@ -11,6 +12,7 @@
     "prisma:migrate": "bunx prisma migrate dev",
     "seed": "bun prisma/seed.ts",
     "test": "vitest run",
+    "test:integration:isolated": "sh tests/run-isolated-integration.sh",
     "test:watch": "vitest"
   },
   "dependencies": {

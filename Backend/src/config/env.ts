@@ -3,7 +3,8 @@ import { z } from "zod";
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  DATABASE_URL: z.string().min(1).optional(),
+  NEON_DATABASE_URL: z.string().min(1).optional(),
   REDIS_URL: z.string().min(1, "REDIS_URL is required"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters long"),
   REFRESH_SECRET: z.string().min(32, "REFRESH_SECRET must be at least 32 characters long"),
@@ -12,6 +13,16 @@ const envSchema = z.object({
   SEED_STAFF_PASSWORD: z.string().min(12, "SEED_STAFF_PASSWORD must be at least 12 characters"),
   SIMULATED_PAYMENT_MODE: z.enum(["auto_paid", "auto_fail"]).default("auto_paid"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
+}).superRefine((values, context) => {
+  if (values.NODE_ENV === "test" ? !values.DATABASE_URL : !values.NEON_DATABASE_URL && !values.DATABASE_URL) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["DATABASE_URL"],
+      message: values.NODE_ENV === "test"
+        ? "DATABASE_URL is required in test mode"
+        : "NEON_DATABASE_URL or DATABASE_URL is required",
+    });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -26,3 +37,6 @@ function loadEnv(): Env {
 }
 
 export const env = loadEnv();
+export const databaseUrl = (env.NODE_ENV === "test"
+  ? env.DATABASE_URL
+  : env.NEON_DATABASE_URL ?? env.DATABASE_URL)!;

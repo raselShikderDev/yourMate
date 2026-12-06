@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { logger } from "./logger.js";
-import { env } from "../config/env.js";
+import { databaseUrl, env } from "../config/env.js";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -9,6 +9,7 @@ declare global {
 
 function createPrismaClient(): PrismaClient {
   const client = new PrismaClient({
+    datasourceUrl: databaseUrl,
     log:
       env.NODE_ENV === "development"
         ? [
@@ -21,13 +22,11 @@ function createPrismaClient(): PrismaClient {
   });
 
   if (env.NODE_ENV === "development") {
-    // @ts-expect-error Prisma event typing
     client.$on("query", (e: { query: string; params: string; duration: number }) => {
       logger.debug({ query: e.query, durationMs: e.duration }, "Database query executed");
     });
   }
 
-  // @ts-expect-error Prisma event typing
   client.$on("error", (e: { message: string }) => {
     logger.error({ error: e.message }, "Prisma database error encountered");
   });
