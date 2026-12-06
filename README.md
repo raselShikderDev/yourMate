@@ -1,6 +1,6 @@
 # yourmate E-Commerce App
 
-A production-grade, single-retailer e-commerce platform architected as a Bun monorepo.
+A single-retailer e-commerce development project structured as a Bun monorepo. The frontend is an interactive fixture-based demo, independent of the backend. It does not persist data, authenticate real users, or collect payments. See [Known limitations](KNOWN_LIMITATIONS.md) before deploying.
 
 ## Quick Start
 
@@ -18,14 +18,14 @@ docker compose -f compose.dev.yml up -d
 
 ### 2. Setup Backend
 
-The backend and seed script use `NEON_DATABASE_URL` when available, falling back to `DATABASE_URL`. In test mode they use `DATABASE_URL` only. Prisma CLI commands read `DATABASE_URL` directly from the schema, so verify its target before running a migration; it may differ from the backend's Neon database. The storefront still uses fixtures until the frontend services are connected to the API.
+Configure the values in `Backend/.env.example` in your environment before starting the backend. Use unique, securely generated secrets and seed passwords; never use the example values in production. The backend and seed script use `NEON_DATABASE_URL` when available, falling back to `DATABASE_URL`. In test mode they use `DATABASE_URL` only. Prisma CLI commands read `DATABASE_URL` directly, which may point to a different database.
+
+The repository does not currently contain Prisma migrations. Prepare and review a migration history and the inventory and order-number constraints before initializing a new database; do not run `migrate dev` against an existing database without reviewing the changes. The storefront uses fixtures and is not connected to this API.
 
 ```bash
 cd Backend
 bun install
 bunx prisma generate
-bunx prisma migrate dev
-bun seed
 bun run dev
 ```
 
@@ -78,11 +78,11 @@ You can run the applications using the root `package.json` scripts:
 Alternatively, you can navigate to the `Backend` or `Frontend` directories and use `bun run dev`.
 
 ### Health & Docs
-- Check API health at `http://localhost:3000/api/v1/healthz`
-- See API docs in `[docs/API.md](docs/API.md)`
+- Check API health at `http://localhost:4000/api/v1/healthz` and dependency readiness at `http://localhost:4000/api/v1/readyz`.
+- See [API docs](docs/API.md).
 
 ## Notes
 
 - Full architecture plan in `docs/YourMate-Architecture-and-Delivery Plan.md`
 - Generated code documentation in `docs/yourMate E-Commerce App.md`
-- Known limitations in `docs/KNOWN_LIMITATIONS.md`
+- Known limitations in `KNOWN_LIMITATIONS.md`
