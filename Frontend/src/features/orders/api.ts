@@ -1,21 +1,14 @@
-import { fixtureCancelCustomerOrder, fixtureCustomerOrder, fixtureCustomerOrders } from "../../lib/fixtures/orders";
-import { fixtureDelay } from "../../lib/fixtures/runtime";
+import { apiClient } from "../../lib/api/client";
 import type { CustomerOrderQuery, OrderDetailDto, OrderPageDto } from "./types";
 
 export async function listCustomerOrders(query: CustomerOrderQuery = {}): Promise<OrderPageDto> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay(280);
-  return fixtureCustomerOrders(query);
+  return apiClient.get('/account/orders', { params: query });
 }
 
 export async function getCustomerOrder(orderNumber: string): Promise<OrderDetailDto> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay(240);
-  return fixtureCustomerOrder(orderNumber);
+  return apiClient.get(`/account/orders/${orderNumber}`);
 }
 
 export async function cancelCustomerOrder(orderNumber: string): Promise<OrderDetailDto> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay(340);
-  return fixtureCancelCustomerOrder(orderNumber);
+  return apiClient.post(`/account/orders/${orderNumber}/cancel`);
 }

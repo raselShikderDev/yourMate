@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, LockKeyhole, ShoppingBag } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -47,6 +47,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
   const router = useRouter();
   const search = useSearchParams();
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const registering = mode === "register";
 
   const form = useForm<FormValues>({
@@ -157,13 +158,28 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
 
             <label className="block text-sm font-semibold">
               Password
-              <input
-                className={inputClass}
-                type="password"
-                autoComplete={registering ? "new-password" : "current-password"}
-                aria-invalid={!!form.formState.errors.password}
-                {...form.register("password")}
-              />
+              <span className="relative block mt-1">
+                <input
+                  className={inputClass}
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={registering ? "new-password" : "current-password"}
+                  aria-invalid={!!form.formState.errors.password}
+                  {...form.register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((value) => !value)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute top-1/2 right-2 -translate-y-1/2 inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
+                >
+                  {showPassword ? (
+                    <EyeOff size={17} aria-hidden="true" />
+                  ) : (
+                    <Eye size={17} aria-hidden="true" />
+                  )}
+                </button>
+              </span>
               {form.formState.errors.password && (
                 <span className="mt-1 block text-xs text-destructive" role="alert">
                   {form.formState.errors.password.message}

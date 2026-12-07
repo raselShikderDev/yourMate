@@ -26,6 +26,13 @@ export function StorefrontHeader() {
           >
             Shop
           </Link>
+          <Link
+            href="/account"
+            aria-current={pathname?.startsWith("/account") ? "page" : undefined}
+            className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
+          >
+            Account
+          </Link>
           <Link href="/cart" className={outlineActionClass} aria-current={pathname === "/cart" ? "page" : undefined}>
             <ShoppingBag size={16} aria-hidden="true" className="mr-1.5" />
             Cart{itemCount !== undefined && itemCount > 0 ? ` (${itemCount})` : ""}
