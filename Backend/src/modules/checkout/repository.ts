@@ -95,6 +95,8 @@ type OrderWrite = {
   totalCents: number;
   items: CheckoutOrderItem[];
   paymentStatus: CheckoutResponse["paymentStatus"];
+  paymentProvider: string;
+  paymentTransactionId: string;
 };
 
 export async function createOrder(
@@ -146,8 +148,13 @@ export async function createOrder(
       paymentRecords: {
         create: {
           amountCents: order.totalCents,
-          status: order.paymentStatus === "paid" ? PaymentStatus.PAID : PaymentStatus.FAILED,
-          provider: "simulated",
+          status: order.paymentStatus === "paid"
+            ? PaymentStatus.PAID
+            : order.paymentStatus === "pending"
+              ? PaymentStatus.PENDING
+              : PaymentStatus.FAILED,
+          provider: order.paymentProvider,
+          transactionId: order.paymentTransactionId,
         },
       },
     },

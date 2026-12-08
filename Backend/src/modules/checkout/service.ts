@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { IdempotencyState, Prisma, ProductStatus, Role } from "@prisma/client";
-import { env } from "../../config/env.js";
 import { hashCanonicalJson } from "../../lib/canonical-json.js";
 import {
   ConflictError,
@@ -10,6 +9,7 @@ import {
   ValidationError,
 } from "../../lib/errors.js";
 import { hashOpaqueToken, isOpaqueToken } from "../../lib/ids.js";
+import { paymentProvider } from "../../lib/payments/provider.js";
 import { prisma } from "../../lib/prisma.js";
 import * as carts from "../cart/repository.js";
 import type { CartIdentity } from "../cart/service.js";
@@ -173,7 +173,16 @@ export async function placeOrder(
     );
 
     const orderNumber = await checkout.nextOrderNumber(tx);
-    const paymentStatus = env.SIMULATED_PAYMENT_MODE === "auto_paid" ? "paid" : "failed";
+    // Charge through the configured gateway (real Stripe when configured, the
+    // simulated provider otherwise). A synchronous "paid"/"failed" result is
+    // written straight to the PaymentRecord; a real gateway returns "pending"
+    // and confirms asynchronously via webhook.
+    const intent = await paymentProvider.createPayment({
+      orderId: id,
+      amountCents: totalCents,
+      currency: "usd",
+    });
+    const paymentStatus = intent.status;
     const order = await checkout.createOrder(tx, {
       id,
       orderNumber,
@@ -186,6 +195,8 @@ export async function placeOrder(
       totalCents,
       items,
       paymentStatus,
+      paymentProvider: intent.provider,
+      paymentTransactionId: intent.transactionId,
     });
 
     const body: CheckoutResponse = {

@@ -54,7 +54,9 @@ export const checkoutResponseSchema = z.object({
   id: z.string().uuid(),
   orderNumber: z.string().regex(/^SM-[0-9]+$/),
   status: z.literal("pending"),
-  paymentStatus: z.enum(["paid", "failed"]),
+  // A real gateway leaves the payment pending until its webhook confirms it,
+  // so the checkout snapshot can report "pending" as well as a settled result.
+  paymentStatus: z.enum(["paid", "failed", "pending"]),
   currency: z.literal("USD"),
   shippingMethod: z.enum(["standard", "express"]),
   subtotalCents: centsSchema,

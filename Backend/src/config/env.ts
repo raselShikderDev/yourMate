@@ -15,6 +15,13 @@ const envSchema = z.object({
   SEED_CUSTOMER_PASSWORD: z.string().min(12, "SEED_CUSTOMER_PASSWORD must be at least 12 characters"),
   SEED_STAFF_PASSWORD: z.string().min(12, "SEED_STAFF_PASSWORD must be at least 12 characters"),
   SIMULATED_PAYMENT_MODE: z.enum(["auto_paid", "auto_fail"]).default("auto_paid"),
+  // Real payment gateway. When PAYMENT_PROVIDER is "stripe" and a secret key
+  // is present, checkout charges through Stripe; otherwise the simulated
+  // provider settles payments synchronously (no credentials required).
+  PAYMENT_PROVIDER: z.enum(["simulated", "stripe"]).default("simulated"),
+  STRIPE_SECRET_KEY: z.string().min(1).optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+  STRIPE_API_BASE: z.string().url().default("https://api.stripe.com/v1"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
 }).superRefine((values, context) => {
   if (values.NODE_ENV === "test" ? !values.DATABASE_URL : !values.NEON_DATABASE_URL && !values.DATABASE_URL) {

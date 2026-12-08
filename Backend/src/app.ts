@@ -16,6 +16,7 @@ import { catalogRoutes } from "./modules/catalog/routes.js";
 import { checkoutRoutes } from "./modules/checkout/routes.js";
 import { customerOrderRoutes } from "./modules/orders/routes.js";
 import { liveEventRoutes } from "./modules/live-events/routes.js";
+import { paymentRoutes } from "./modules/payments/routes.js";
 
 export const app = express();
 
@@ -23,6 +24,9 @@ app.disable("x-powered-by");
 app.use(requestId);
 app.use(helmet());
 app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+// The payment webhook needs the raw body to verify the gateway signature, so
+// it is mounted before the global JSON parser (which would consume the stream).
+app.use("/api/v1/payments", paymentRoutes);
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
