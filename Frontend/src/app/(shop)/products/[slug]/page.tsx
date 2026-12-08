@@ -6,6 +6,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import { EmptyState, actionClass, outlineActionClass } from "@/components/shared/empty-state";
 import { ProductArt } from "@/components/storefront/product-art";
+import { ProductReviews } from "@/components/storefront/product-reviews";
 import { getProduct } from "@/features/catalog/api";
 import { addItem, loadCart } from "@/features/cart/slice";
 import { clearCheckout } from "@/features/checkout/slice";
@@ -47,5 +48,6 @@ export default function ProductPage() {
           {message && <div role="status" className="flex flex-wrap items-center gap-3 text-sm"><span>{message}</span><Link href="/cart" className={outlineActionClass}>View cart</Link></div>}{problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
         </div>
       </div>}
+      {product && <div className="mx-auto max-w-3xl"><ProductReviews slug={product.slug} /></div>}
   </main>;
 }
