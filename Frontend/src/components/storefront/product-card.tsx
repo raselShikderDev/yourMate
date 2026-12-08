@@ -10,9 +10,9 @@ export function ProductCard({ product }: { product: CatalogProductDto }) {
   return (
     <Link
       href={`/products/${encodeURIComponent(product.slug)}`}
-      className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground transition duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow)]"
+      className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground transition duration-200 hover:-translate-y-0.5 hover:shadow-(--shadow)"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-accent">
+      <div className="relative aspect-4/3 overflow-hidden bg-accent">
         <ProductArt
           subject={`${product.name} ${product.category.name}`}
           className="size-full transition-transform duration-300 group-hover:scale-105"

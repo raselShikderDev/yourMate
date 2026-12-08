@@ -53,7 +53,7 @@ cartRoutes.use((req, res, next) => {
     return requireAuth(req, res, next);
   }
 
-  next();
+  return next();
 });
 
 cartRoutes.use((req, res, next) => {
@@ -63,7 +63,7 @@ cartRoutes.use((req, res, next) => {
     return requireCustomer(req, res, next);
   }
 
-  next();
+  return next();
 });
 
 /**

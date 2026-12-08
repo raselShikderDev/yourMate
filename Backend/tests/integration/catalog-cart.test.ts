@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, ProductStatus, Role } from "@prisma/client";
 import { SignJWT } from "jose";
 import request, { type Response } from "supertest";
@@ -193,7 +194,7 @@ beforeAll(async () => {
   }
 
   database = new PrismaClient({
-    datasources: { db: { url: databaseUrl } },
+    adapter: new PrismaPg({ connectionString: databaseUrl, max: 5 }),
   });
   await database.$connect();
 

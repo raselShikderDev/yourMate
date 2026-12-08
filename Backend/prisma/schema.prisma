@@ -1,3 +1,6 @@
+// Connection URLs now live in prisma7.config.ts (datasource.url). The
+// prisma-client-js generator is deprecated in v7 but still supported; it keeps
+// imports from "@prisma/client" working across the codebase.
 datasource db {
   provider = "postgresql"
 }
@@ -38,6 +41,7 @@ enum OrderStatus {
   DELIVERED
   COMPLETED
   CANCELLED
+  REFUNDED
 }
 
 enum PaymentStatus {
@@ -53,6 +57,52 @@ enum IdempotencyState {
   FAILED
 }
 
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketAuthorRole {
+  CUSTOMER
+  STAFF
+}
+
+/// A customer support thread. A customer opens a ticket; staff and the
+/// customer reply, and staff moves it through open -> in_progress ->
+/// resolved -> closed.
+model SupportTicket {
+  id        String       @id @default(uuid())
+  userId    String       @map("user_id")
+  subject   String
+  status    TicketStatus @default(OPEN)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages TicketMessage[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("support_tickets")
+}
+
+model TicketMessage {
+  id        String           @id @default(uuid())
+  ticketId  String           @map("ticket_id")
+  authorId  String?          @map("author_id")
+  authorRole TicketAuthorRole @map("author_role")
+  body      String
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  ticket  SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author  User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+  @@map("ticket_messages")
+}
+
 model User {
   id               String               @id @default(uuid())
   email            String               @unique
@@ -66,10 +116,33 @@ model User {
   orders           Order[]
   auditLogs        AuditLog[]
   statusHistories  OrderStatusHistory[]
+  reviews          Review[]
+  supportTickets   SupportTicket[]
+  ticketMessages   TicketMessage[]
   createdAt        DateTime             @default(now()) @map("created_at")
   updatedAt        DateTime             @updatedAt @map("updated_at")
 
   @@map("users")
+}
+
+/// A customer product review. One review per user per product; only a user
+/// with a completed order containing the product may review it.
+model Review {
+  id        String   @id @default(uuid())
+  productId String   @map("product_id")
+  userId    String   @map("user_id")
+  rating    Int
+  title     String?  @map("title")
+  body      String?  @map("body")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+  @@index([productId])
+  @@map("reviews")
 }
 
 model RefreshSession {
@@ -165,6 +238,7 @@ model Product {
   category    Category       @relation(fields: [categoryId], references: [id])
   brand       Brand          @relation(fields: [brandId], references: [id])
   variants    ProductVariant[]
+  reviews     Review[]
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
 
@@ -261,6 +335,9 @@ model Order {
   shippingMethod    ShippingMethod       @default(STANDARD) @map("shipping_method")
   subtotalCents     Int                  @map("subtotal_cents")
   shippingCents     Int                  @map("shipping_cents")
+  taxCents          Int                  @default(0) @map("tax_cents")
+  discountCents     Int                  @default(0) @map("discount_cents")
+  couponCode        String?              @map("coupon_code")
   totalCents        Int                  @map("total_cents")
   user              User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
   shippingAddress   Address              @relation(fields: [shippingAddressId], references: [id])
@@ -305,6 +382,26 @@ model OrderStatusHistory {
   @@map("order_status_history")
 }
 
+/// A discount code applied at checkout. `percentOff` is basis points off the
+/// merchandise subtotal (e.g. 1000 = 10%); `amountOffCents` is a flat amount.
+/// At most one is set; a coupon is inactive past its expiry or when usage is
+/// exhausted.
+model Coupon {
+  id             String    @id @default(uuid())
+  code           String    @unique
+  percentOffBps  Int?      @map("percent_off_bps")
+  amountOffCents Int?      @map("amount_off_cents")
+  minSubtotalCents Int     @default(0) @map("min_subtotal_cents")
+  maxRedemptions Int?      @map("max_redemptions")
+  timesRedeemed  Int       @default(0) @map("times_redeemed")
+  expiresAt      DateTime? @map("expires_at")
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@map("coupons")
+}
+
 model PaymentRecord {
   id            String        @id @default(uuid())
   orderId       String        @map("order_id")
@@ -346,4 +443,13 @@ model AuditLog {
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@map("audit_logs")
+}
+
+/// Table used to demonstrate Neon Realtime live queries.
+model LiveEvent {
+  id        String   @id @default(uuid())
+  message   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("live_events")
 }

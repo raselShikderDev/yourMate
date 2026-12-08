@@ -1,5 +1,6 @@
-import { OrderStatus, Prisma } from "@prisma/client";
+import { OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { paymentProvider } from "../../lib/payments/provider.js";
 import { prisma } from "../../lib/prisma.js";
 import { ALLOWED, canTransition, type OrderStatusValue } from "../../orders/order-state.js";
 import { settleOrderInventory } from "../inventory/order-inventory.service.js";
@@ -14,6 +15,7 @@ const databaseStatus = {
   delivered: OrderStatus.DELIVERED,
   completed: OrderStatus.COMPLETED,
   cancelled: OrderStatus.CANCELLED,
+  refunded: OrderStatus.REFUNDED,
 } satisfies Record<OrderStatusValue, OrderStatus>;
 
 function publicStatus(status: OrderStatus): Lowercase<OrderStatus> {
@@ -113,6 +115,40 @@ export function getStaffOrder(orderNumber: string): Promise<OrderDetailDto> {
 type Actor = { userId: string; ip: string | null };
 type Change = { orderNumber: string; to: OrderStatusValue; reason: string };
 
+/**
+ * Refund the order's payment through the configured gateway.
+ *
+ * Called outside the state-machine transaction: a gateway call must not be
+ * rolled back by a local DB failure, and vice versa. The gateway refund is
+ * idempotent, and we only request a refund when the recorded payment is still
+ * PAID, so a retry after a partial failure does not double-charge.
+ */
+async function requestOrderRefund(orderId: string): Promise<void> {
+  const record = await prisma.paymentRecord.findFirst({
+    where: { orderId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { id: true, status: true, transactionId: true },
+  });
+  if (!record) {
+    throw new ConflictError("Order has no payment to refund");
+  }
+  if (record.status === PaymentStatus.REFUNDED) {
+    return;
+  }
+  if (record.status !== PaymentStatus.PAID || !record.transactionId) {
+    throw new ConflictError("Only a paid order can be refunded");
+  }
+
+  const result = await paymentProvider.refund({ transactionId: record.transactionId });
+  if (!result.refunded) {
+    throw new ConflictError("The gateway did not accept the refund");
+  }
+  await prisma.paymentRecord.update({
+    where: { id: record.id },
+    data: { status: PaymentStatus.REFUNDED },
+  });
+}
+
 function transition(
   scope: orders.OrderScope,
   actor: Actor,
@@ -159,8 +195,44 @@ function transition(
   });
 }
 
+/**
+ * Move an order to its next status. For a refund, the gateway call is issued
+ * before recording the terminal state so a failed refund leaves the order
+ * unchanged.
+ */
+export async function applyOrderTransition(
+  scope: orders.OrderScope,
+  actor: Actor,
+  change: Change,
+): Promise<OrderDetailDto> {
+  if (change.to === "refunded") {
+    const orderId = await prisma.$transaction(async (tx) => {
+      if (!(await orders.lockOrder(tx, scope, change.orderNumber))) {
+        throw new NotFoundError("Order not found");
+      }
+      const row = await requireOrder(tx, scope, change.orderNumber);
+      const from = publicStatus(row.status);
+      if (!canTransition(from, change.to)) {
+        throw new ConflictError(`An order cannot move from ${from} to ${change.to}`, {
+          currentStatus: from,
+          allowedTransitions: ALLOWED[from],
+        });
+      }
+      return row.id;
+    }, {
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      maxWait: 5_000,
+      timeout: 10_000,
+    });
+
+    await requestOrderRefund(orderId);
+  }
+
+  return transition(scope, actor, change);
+}
+
 export function cancelCustomerOrder(actor: Actor, orderNumber: string): Promise<OrderDetailDto> {
-  return transition(customerScope(actor.userId), actor, {
+  return applyOrderTransition(customerScope(actor.userId), actor, {
     orderNumber,
     to: "cancelled",
     reason: "Cancelled by customer",
@@ -168,5 +240,5 @@ export function cancelCustomerOrder(actor: Actor, orderNumber: string): Promise<
 }
 
 export function transitionStaffOrder(actor: Actor, change: Change): Promise<OrderDetailDto> {
-  return transition(staffScope, actor, change);
+  return applyOrderTransition(staffScope, actor, change);
 }

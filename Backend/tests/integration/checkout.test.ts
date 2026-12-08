@@ -168,13 +168,14 @@ function submit(
   guest: Awaited<ReturnType<typeof seedGuest>>,
   key: string,
   shippingMethod: "standard" | "express" = "standard",
+  couponCode?: string,
 ) {
   return request(app)
     .post("/api/v1/store/checkout")
     .set("Cookie", `cart_token=${guest.token}; csrf_token=${guest.csrf}`)
     .set("X-CSRF-Token", guest.csrf)
     .set("Idempotency-Key", key)
-    .send({ address, shippingMethod, email: guest.email })
+    .send({ address, shippingMethod, email: guest.email, ...(couponCode ? { couponCode } : {}) })
     .timeout({ response: 14_000, deadline: 16_000 });
 }
 
@@ -191,7 +192,9 @@ describe("checkout against PostgreSQL", () => {
       orderNumber: /^SM-\d+$/,
       subtotalCents: 3200,
       shippingCents: 500,
-      totalCents: 3700,
+      // US sales tax at the default 7.25% rate on a 3,200-cent subtotal.
+      taxCents: 232,
+      totalCents: 3932,
       status: "pending",
       paymentStatus: "paid",
     });
@@ -247,5 +250,40 @@ describe("checkout against PostgreSQL", () => {
     expect(await database().inventoryMovement.count({
       where: { variantId: variant.id, type: MovementType.RESERVE },
     })).toBe(1);
+  }, 20_000);
+
+  it("applies a valid coupon and increments its redemption count", async () => {
+    const variant = await seedVariant(3);
+    const guest = await seedGuest(variant.id);
+    const coupon = await database().coupon.create({
+      data: { code: `CHECKOUT10${runId.slice(0, 8).toUpperCase()}`, percentOffBps: 1_000 },
+    });
+
+    // subtotal 3200; 10% off = 320; taxable 2880; tax 209; + shipping 500 = 3589.
+    const response = await submit(guest, randomUUID(), "standard", coupon.code).expect(201);
+    expect(response.body).toMatchObject({
+      subtotalCents: 3200,
+      discountCents: 320,
+      taxCents: 209,
+      totalCents: 3589,
+    });
+
+    const redeemed = await database().coupon.findUniqueOrThrow({
+      where: { id: coupon.id },
+      select: { timesRedeemed: true },
+    });
+    expect(redeemed.timesRedeemed).toBe(1);
+
+    await database().coupon.delete({ where: { id: coupon.id } });
+  }, 20_000);
+
+  it("rejects an unknown coupon code", async () => {
+    const variant = await seedVariant(3);
+    const guest = await seedGuest(variant.id);
+
+    await submit(guest, randomUUID(), "standard", "NOSUCHCODE")
+      .expect(422)
+      .expect("Content-Type", /application\/problem\+json/);
+    expect(await database().order.count({ where: { guestEmail: guest.email } })).toBe(0);
   }, 20_000);
 });

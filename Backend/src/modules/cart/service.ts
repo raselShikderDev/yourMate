@@ -311,7 +311,11 @@ export function addCartItem(
   identity: CartIdentity,
   input: AddCartItemInput,
 ): Promise<CartResult> {
-  return mutateCart(identity, { kind: "add", ...input });
+  return mutateCart(identity, {
+    kind: "add",
+    variantId: input.variantId,
+    quantity: input.quantity,
+  });
 }
 
 export function updateCartItem(

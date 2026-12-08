@@ -13,6 +13,8 @@ const expectedEdges = new Set<string>([
   "processing:shipped",
   "shipped:delivered",
   "delivered:completed",
+  // Staff can refund a completed order through the gateway.
+  "completed:refunded",
 ]);
 
 const pairs = ORDER_STATUSES.flatMap((from) =>

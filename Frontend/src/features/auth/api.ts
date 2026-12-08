@@ -1,43 +1,22 @@
-import {
-  fixtureCheckLogin,
-  fixtureEndSession,
-  fixtureRegister,
-  fixtureRequireUser,
-  fixtureStartSession,
-} from "../../lib/fixtures/auth";
-import { fixtureMergeGuestCart } from "../../lib/fixtures/cart";
-import { fixtureDelay } from "../../lib/fixtures/runtime";
+import { apiClient } from "../../lib/api/client";
 import type { AuthResponse, LoginInput, RegisterInput } from "./types";
 
 export async function register(input: RegisterInput): Promise<AuthResponse> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay(320);
-  return { user: fixtureRegister(input) };
+  return apiClient.post('/auth/register', input).then((res) => res.data);
 }
 
 export async function login(input: LoginInput): Promise<AuthResponse> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay(320);
-  const user = fixtureCheckLogin(input);
-  if (user.role === "CUSTOMER") fixtureMergeGuestCart(user.id);
-  fixtureStartSession(user);
-  return { user };
+  return apiClient.post('/auth/login', input).then((res) => res.data);
 }
 
 export async function refresh(): Promise<AuthResponse> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay();
-  return { user: fixtureRequireUser() };
+  return apiClient.post('/auth/refresh').then((res) => res.data);
 }
 
 export async function logout(): Promise<void> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay();
-  fixtureEndSession();
+  return apiClient.post('/auth/logout');
 }
 
 export async function getMe(): Promise<AuthResponse> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay(220);
-  return { user: fixtureRequireUser() };
+  return apiClient.get('/auth/me').then((res) => res.data);
 }

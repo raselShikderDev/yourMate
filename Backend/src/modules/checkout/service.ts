@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { IdempotencyState, Prisma, ProductStatus, Role } from "@prisma/client";
-import { env } from "../../config/env.js";
 import { hashCanonicalJson } from "../../lib/canonical-json.js";
 import {
   ConflictError,
@@ -10,7 +9,10 @@ import {
   ValidationError,
 } from "../../lib/errors.js";
 import { hashOpaqueToken, isOpaqueToken } from "../../lib/ids.js";
+import { paymentProvider } from "../../lib/payments/provider.js";
 import { prisma } from "../../lib/prisma.js";
+import { computeTaxCents } from "./tax.js";
+import { validateCoupon, type CouponShape } from "../coupons/discount.js";
 import * as carts from "../cart/repository.js";
 import type { CartIdentity } from "../cart/service.js";
 import { reserveInventory } from "../inventory/inventory.service.js";
@@ -148,8 +150,25 @@ export async function placeOrder(
       totalCents: variant.priceCents * quantity,
     }));
     const subtotalCents = items.reduce((sum, item) => sum + item.totalCents, 0);
+
+    // Validate and price the optional coupon against the merchandise subtotal.
+    // A locked-for-update coupon row prevents two checkouts from over-spending
+    // a capped coupon.
+    let coupon: CouponShape | null = null;
+    if (input.couponCode) {
+      coupon = await checkout.lockCouponForUpdate(tx, input.couponCode);
+      if (coupon) validateCoupon(coupon, subtotalCents);
+      else throw new ValidationError([
+        { field: "body.couponCode", message: "This coupon code is not valid" },
+      ]);
+    }
+    const discountCents = coupon ? validateCoupon(coupon, subtotalCents) : 0;
+    // Tax and shipping apply after the discount; tax is charged on the
+    // discounted merchandise subtotal for the destination country.
+    const taxableCents = subtotalCents - discountCents;
     const shippingCents = shippingPrices[input.shippingMethod];
-    const totalCents = subtotalCents + shippingCents;
+    const taxCents = computeTaxCents(taxableCents, input.address.country);
+    const totalCents = taxableCents + shippingCents + taxCents;
     if (
       items.some((item) => item.unitPriceCents < 0) ||
       !Number.isSafeInteger(totalCents) ||
@@ -162,10 +181,27 @@ export async function placeOrder(
     }
 
     const id = randomUUID();
-    await reserveInventory(tx, items, id);
+    await reserveInventory(
+      tx,
+      items.map((item) => ({
+        variantId: item.variantId,
+        sku: item.sku,
+        quantity: item.quantity,
+      })),
+      id,
+    );
 
     const orderNumber = await checkout.nextOrderNumber(tx);
-    const paymentStatus = env.SIMULATED_PAYMENT_MODE === "auto_paid" ? "paid" : "failed";
+    // Charge through the configured gateway (real Stripe when configured, the
+    // simulated provider otherwise). A synchronous "paid"/"failed" result is
+    // written straight to the PaymentRecord; a real gateway returns "pending"
+    // and confirms asynchronously via webhook.
+    const intent = await paymentProvider.createPayment({
+      orderId: id,
+      amountCents: totalCents,
+      currency: "usd",
+    });
+    const paymentStatus = intent.status;
     const order = await checkout.createOrder(tx, {
       id,
       orderNumber,
@@ -175,9 +211,14 @@ export async function placeOrder(
       shippingMethod: input.shippingMethod,
       subtotalCents,
       shippingCents,
+      taxCents,
+      discountCents,
+      couponCode: coupon?.code ?? null,
       totalCents,
       items,
       paymentStatus,
+      paymentProvider: intent.provider,
+      paymentTransactionId: intent.transactionId,
     });
 
     const body: CheckoutResponse = {
@@ -189,11 +230,16 @@ export async function placeOrder(
       shippingMethod: input.shippingMethod,
       subtotalCents,
       shippingCents,
+      taxCents,
+      discountCents,
       totalCents,
       items,
       createdAt: order.createdAt.toISOString(),
     };
     await checkout.clearCart(tx, cartId);
+    // Redeem the coupon only after the order is written, so an exhausted coupon
+    // is never counted against a checkout that did not complete.
+    if (coupon) await checkout.redeemCoupon(tx, coupon.code);
     await checkout.completeKey(tx, keyIdentity, body);
 
     return { status: 201, body, replayed: false };

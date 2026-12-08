@@ -3,7 +3,11 @@ import { z } from "zod";
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  DATABASE_URL: z.string().min(1).optional(),
+  NEON_DATABASE_URL: z.string().min(1).optional(),
+  DATABASE_URL_UNPOOLED: z.string().min(1).optional(),
+  NEON_REALTIME_URL: z.string().min(1).optional(),
+  NEON_REALTIME_SECRET: z.string().min(1).optional(),
   REDIS_URL: z.string().min(1, "REDIS_URL is required"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters long"),
   REFRESH_SECRET: z.string().min(32, "REFRESH_SECRET must be at least 32 characters long"),
@@ -11,7 +15,24 @@ const envSchema = z.object({
   SEED_CUSTOMER_PASSWORD: z.string().min(12, "SEED_CUSTOMER_PASSWORD must be at least 12 characters"),
   SEED_STAFF_PASSWORD: z.string().min(12, "SEED_STAFF_PASSWORD must be at least 12 characters"),
   SIMULATED_PAYMENT_MODE: z.enum(["auto_paid", "auto_fail"]).default("auto_paid"),
+  // Real payment gateway. When PAYMENT_PROVIDER is "stripe" and a secret key
+  // is present, checkout charges through Stripe; otherwise the simulated
+  // provider settles payments synchronously (no credentials required).
+  PAYMENT_PROVIDER: z.enum(["simulated", "stripe"]).default("simulated"),
+  STRIPE_SECRET_KEY: z.string().min(1).optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+  STRIPE_API_BASE: z.string().url().default("https://api.stripe.com/v1"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
+}).superRefine((values, context) => {
+  if (values.NODE_ENV === "test" ? !values.DATABASE_URL : !values.NEON_DATABASE_URL && !values.DATABASE_URL) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["DATABASE_URL"],
+      message: values.NODE_ENV === "test"
+        ? "DATABASE_URL is required in test mode"
+        : "NEON_DATABASE_URL or DATABASE_URL is required",
+    });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -26,3 +47,26 @@ function loadEnv(): Env {
 }
 
 export const env = loadEnv();
+export const databaseUrl = (env.NODE_ENV === "test"
+  ? env.DATABASE_URL
+  : env.NEON_DATABASE_URL ?? env.DATABASE_URL)!;
+
+/**
+ * Direct (unpooled) database URL for tools and batch jobs that do many
+ * sequential round-trips (Prisma Migrate, the seed). Neon's pooled endpoint
+ * (PgBouncer in transaction mode) can drop such connections mid-run, which
+ * Prisma reports as P1001 even though the compute is up. Falls back to the
+ * pooled URL when no unpooled URL is configured (e.g. local Docker).
+ */
+export const directDatabaseUrl = (env.DATABASE_URL_UNPOOLED
+  ?? env.DATABASE_URL)!;
+
+/** Database name from DATABASE_URL, needed by Neon Realtime's `db` option. */
+export function realtimeDbName(): string {
+  const url = new URL(databaseUrl);
+  const dbName = url.pathname.replace(/^\//, "");
+  if (!dbName) {
+    throw new Error("Could not determine database name from DATABASE_URL");
+  }
+  return dbName;
+}

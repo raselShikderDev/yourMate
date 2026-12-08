@@ -28,6 +28,8 @@ export const checkoutSchema = z.object({
   address: checkoutAddressSchema,
   shippingMethod: z.enum(["standard", "express"]),
   email: z.string().email().max(254).optional(),
+  // Optional discount code. An unrecognized code is rejected at checkout.
+  couponCode: z.string().trim().min(1).max(40).optional(),
 }).strict();
 
 export const idempotencyKeySchema = z.string().min(1).max(128);
@@ -54,11 +56,15 @@ export const checkoutResponseSchema = z.object({
   id: z.string().uuid(),
   orderNumber: z.string().regex(/^SM-[0-9]+$/),
   status: z.literal("pending"),
-  paymentStatus: z.enum(["paid", "failed"]),
+  // A real gateway leaves the payment pending until its webhook confirms it,
+  // so the checkout snapshot can report "pending" as well as a settled result.
+  paymentStatus: z.enum(["paid", "failed", "pending"]),
   currency: z.literal("USD"),
   shippingMethod: z.enum(["standard", "express"]),
   subtotalCents: centsSchema,
   shippingCents: centsSchema,
+  taxCents: centsSchema,
+  discountCents: centsSchema,
   totalCents: centsSchema,
   items: z.array(checkoutOrderItemSchema).min(1),
   createdAt: z.string().datetime(),

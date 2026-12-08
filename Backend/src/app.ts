@@ -15,6 +15,11 @@ import { cartRoutes } from "./modules/cart/routes.js";
 import { catalogRoutes } from "./modules/catalog/routes.js";
 import { checkoutRoutes } from "./modules/checkout/routes.js";
 import { customerOrderRoutes } from "./modules/orders/routes.js";
+import { liveEventRoutes } from "./modules/live-events/routes.js";
+import { paymentRoutes } from "./modules/payments/routes.js";
+import { couponRoutes } from "./modules/coupons/routes.js";
+import { reviewRoutes } from "./modules/reviews/routes.js";
+import { customerTicketRoutes, staffTicketRoutes } from "./modules/tickets/routes.js";
 
 export const app = express();
 
@@ -22,6 +27,9 @@ app.disable("x-powered-by");
 app.use(requestId);
 app.use(helmet());
 app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+// The payment webhook needs the raw body to verify the gateway signature, so
+// it is mounted before the global JSON parser (which would consume the stream).
+app.use("/api/v1/payments", paymentRoutes);
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
@@ -54,12 +62,20 @@ app.use("/api/v1/auth", (_req, res, next) => {
 app.use("/api/v1/store", catalogRoutes);
 app.use("/api/v1/store/cart", cartRoutes);
 app.use("/api/v1/store/checkout", checkoutRoutes);
+app.use("/api/v1/store/live-events", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+}, liveEventRoutes);
 
 app.use("/api/v1/admin", requireAuth, requireStaff, requireCsrf);
 app.use("/api/v1/admin/orders", adminOrderRoutes);
+app.use("/api/v1/admin/coupons", couponRoutes);
+app.use("/api/v1/admin/tickets", staffTicketRoutes);
+app.use("/api/v1/store", reviewRoutes);
 
 app.use("/api/v1/account", requireAuth, requireCustomer, requireCsrf);
 app.use("/api/v1/account/orders", customerOrderRoutes);
+app.use("/api/v1/account/tickets", customerTicketRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

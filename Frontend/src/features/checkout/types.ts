@@ -15,6 +15,7 @@ export type CheckoutInput = {
   address: CheckoutAddress;
   shippingMethod: ShippingMethod;
   email?: string;
+  couponCode?: string;
 };
 
 export type CheckoutOrderItem = {
@@ -30,11 +31,13 @@ export type CheckoutResponse = {
   id: string;
   orderNumber: string;
   status: "pending";
-  paymentStatus: "paid" | "failed";
+  paymentStatus: "paid" | "failed" | "pending";
   currency: "USD";
   shippingMethod: ShippingMethod;
   subtotalCents: number;
   shippingCents: number;
+  taxCents: number;
+  discountCents: number;
   totalCents: number;
   items: CheckoutOrderItem[];
   createdAt: string;

@@ -11,20 +11,29 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const pathname = usePathname();
-  const { data: user, status } = useAppSelector((state) => state.auth);
+  const { data: user, status, error } = useAppSelector((state) => state.auth);
 
   useEffect(() => {
     if (status === "idle") void dispatch(loadProfile());
   }, [dispatch, status]);
 
   useEffect(() => {
-    if (status !== "succeeded") return;
-    if (!user) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-    } else if (user.role !== "CUSTOMER") {
-      router.replace("/admin");
+    if (status === "succeeded") {
+      if (!user) {
+        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      } else if (user.role !== "CUSTOMER") {
+        router.replace("/admin");
+      }
+      return;
     }
-  }, [pathname, router, status, user]);
+    // A rejected 401 means the session check confirmed "not logged in" (the
+    // client can surface 401 as a rejection when refresh also fails), so send
+    // the visitor to login rather than showing an error screen. Any other
+    // failure is a real network/server problem and keeps the retry UI below.
+    if (status === "failed" && error?.status === 401) {
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [error?.status, pathname, router, status, user]);
 
   async function logout() {
     try {
@@ -39,7 +48,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
     return (
       <main className="grid min-h-dvh place-items-center bg-background px-4 text-foreground">
         <p role="status" className="text-sm text-muted-foreground">
-          {status === "failed" ? (
+          {status === "failed" && error?.status !== 401 ? (
             <>
               Couldn’t check your session.{" "}
               <button className="font-semibold text-accent-foreground underline" onClick={() => void dispatch(loadProfile())}>

@@ -88,9 +88,28 @@ describe("yourMate product and cart pages", () => {
   it("preserves the current cart on a failed update, retries it, then removes the last line", async () => {
     const user = userEvent.setup();
     const store = testStore();
+    vi.spyOn(catalogApi, "getProduct").mockResolvedValue(pack);
     const product = await catalogApi.getProduct("waypoint-daypack");
     const variant = product.variants.find((item) => item.available >= 2);
     if (!variant) throw new Error("Expected a Daypack variant with at least two units");
+
+    const cartWith = (quantity: number) => ({
+      id: "preview-cart",
+      currency: "USD" as const,
+      items: [{
+        variantId: variant.id, productId: pack.id, productName: pack.name, slug: pack.slug,
+        variantName: variant.name, sku: variant.sku, unitPriceCents: variant.priceCents,
+        quantity, lineTotalCents: variant.priceCents * quantity, available: variant.available, isAvailable: true,
+      }],
+      itemCount: quantity,
+      subtotalCents: variant.priceCents * quantity,
+    });
+    vi.spyOn(cartApi, "addCartItem").mockResolvedValue(cartWith(1));
+    vi.spyOn(cartApi, "getCart").mockResolvedValue(cartWith(1));
+    vi.spyOn(cartApi, "updateCartItem").mockResolvedValue(cartWith(2));
+    vi.spyOn(cartApi, "removeCartItem").mockResolvedValue({
+      id: "preview-cart", currency: "USD", items: [], itemCount: 0, subtotalCents: 0,
+    });
 
     await store.dispatch(addItem({ variantId: variant.id, quantity: 1 })).unwrap();
 

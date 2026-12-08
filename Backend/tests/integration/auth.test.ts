@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type AddressInfo } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { Redis } from "ioredis";
 import request from "supertest";
@@ -18,7 +19,7 @@ let serverOutput = "";
 
 function credentials() {
   const email = `auth-${randomUUID()}@yourMate.test`;
-  emails.push(email);
+  emails.push(email.toLowerCase());
   return {
     email,
     firstName: "River",
@@ -101,7 +102,9 @@ beforeAll(async () => {
   loopbackEndpoint(databaseUrl, "/yourMate_test");
   loopbackEndpoint(redisUrl, "/15");
 
-  db = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+  db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: databaseUrl, max: 5 }),
+  });
   await db.$connect();
   cache = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1 });
   await cache.connect();
@@ -193,7 +196,7 @@ describe.sequential("yourMate cookie authentication", () => {
 
     expect(response.body.user).toEqual({
       id: expect.any(String),
-      email: input.email,
+      email: input.email.toLowerCase(),
       firstName: input.firstName,
       lastName: input.lastName,
       role: "CUSTOMER",
@@ -223,7 +226,7 @@ describe.sequential("yourMate cookie authentication", () => {
       .send({ ...input, password: "short" })
       .expect("Content-Type", /application\/problem\+json/)
       .expect(422);
-    expect(await db!.user.count({ where: { email: input.email } })).toBe(0);
+    expect(await db!.user.count({ where: { email: input.email.toLowerCase() } })).toBe(0);
   });
 
   it("rejects bad credentials and accepts a valid login", async () => {
@@ -236,7 +239,7 @@ describe.sequential("yourMate cookie authentication", () => {
     const loggedIn = await api.post(`${auth}/login`)
       .send({ email: input.email, password: input.password })
       .expect(200);
-    expect(loggedIn.body.user.email).toBe(input.email);
+    expect(loggedIn.body.user.email).toBe(input.email.toLowerCase());
     expect(sessionCookies(loggedIn.headers["set-cookie"]).refresh).toMatch(/^[\w-]{43}$/);
   });
 

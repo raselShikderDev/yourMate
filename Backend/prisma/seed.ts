@@ -1,7 +1,12 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, ProductStatus, Role } from "@prisma/client";
-import { env } from "../src/config/env.js";
+import { directDatabaseUrl, env } from "../src/config/env.js";
 
-const prisma = new PrismaClient();
+// The seed performs hundreds of sequential round-trips (one upsert per variant
+// inventory level). Neon's pooled endpoint can drop such a connection mid-run,
+// so connect through the direct/unpooled URL for this batch job.
+const adapter = new PrismaPg({ connectionString: directDatabaseUrl, max: 5 });
+const prisma = new PrismaClient({ adapter });
 
 const categories = [
   { slug: "workspace", name: "Workspace", description: "Thoughtful essentials for focused work." },

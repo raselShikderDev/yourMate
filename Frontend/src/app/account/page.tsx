@@ -28,7 +28,7 @@ export default function AccountPage() {
       />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow)] sm:p-6">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-(--shadow) sm:p-6">
           <div className="mb-4 grid size-10 place-items-center rounded-xl bg-accent text-accent-foreground">
             <UserRound size={19} aria-hidden="true" />
           </div>
@@ -40,7 +40,7 @@ export default function AccountPage() {
           </p>
         </section>
 
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow)] sm:p-6">
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-(--shadow) sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold tracking-widest text-accent-foreground uppercase">Activity</p>
