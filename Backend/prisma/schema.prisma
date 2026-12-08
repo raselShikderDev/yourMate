@@ -57,6 +57,52 @@ enum IdempotencyState {
   FAILED
 }
 
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketAuthorRole {
+  CUSTOMER
+  STAFF
+}
+
+/// A customer support thread. A customer opens a ticket; staff and the
+/// customer reply, and staff moves it through open -> in_progress ->
+/// resolved -> closed.
+model SupportTicket {
+  id        String       @id @default(uuid())
+  userId    String       @map("user_id")
+  subject   String
+  status    TicketStatus @default(OPEN)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages TicketMessage[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("support_tickets")
+}
+
+model TicketMessage {
+  id        String           @id @default(uuid())
+  ticketId  String           @map("ticket_id")
+  authorId  String?          @map("author_id")
+  authorRole TicketAuthorRole @map("author_role")
+  body      String
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  ticket  SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author  User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+  @@map("ticket_messages")
+}
+
 model User {
   id               String               @id @default(uuid())
   email            String               @unique
@@ -71,6 +117,8 @@ model User {
   auditLogs        AuditLog[]
   statusHistories  OrderStatusHistory[]
   reviews          Review[]
+  supportTickets   SupportTicket[]
+  ticketMessages   TicketMessage[]
   createdAt        DateTime             @default(now()) @map("created_at")
   updatedAt        DateTime             @updatedAt @map("updated_at")
 
