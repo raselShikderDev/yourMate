@@ -14,5 +14,19 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 }).strict();
 
+export const mfaVerifySchema = z.object({
+  challengeToken: z.string().min(1).max(2048),
+  code: z.string().trim().min(6).max(11),
+}).strict();
+
+export const mfaVerifyCodeSchema = z.object({
+  code: z.string().trim().min(6).max(11),
+}).strict();
+
+export const mfaDisableSchema = z.object({
+  password: z.string().min(1),
+}).strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type MfaVerifyInput = z.infer<typeof mfaVerifySchema>;

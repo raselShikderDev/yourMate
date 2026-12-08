@@ -7,17 +7,25 @@ import { requireCsrf } from "../../middleware/csrf.js";
 import { limitLogin } from "../../middleware/rate-limit.js";
 import { validate } from "../../middleware/validate.js";
 import {
+  disableMfa,
+  enableMfa,
   getProfile,
   login,
   logout,
   refresh,
   register,
+  setupMfa,
+  verifyMfaLogin,
   type IssuedSession,
 } from "./service.js";
 import {
   loginSchema,
+  mfaDisableSchema,
+  mfaVerifyCodeSchema,
+  mfaVerifySchema,
   registerSchema,
   type LoginInput,
+  type MfaVerifyInput,
   type RegisterInput,
 } from "./schemas.js";
 
@@ -88,16 +96,22 @@ authRoutes.post("/login", limitLogin, validate(loginSchema), async (req, res) =>
   const input = res.locals.validated.body as LoginInput;
   const guestToken: unknown = req.cookies?.cart_token;
 
-  const session = await login(
+  const result = await login(
     input,
     typeof guestToken === "string" ? guestToken : undefined,
   );
 
-  setCookies(res, session);
+  // An MFA-enabled account gets a short-lived challenge instead of a session;
+  // it completes sign-in at /auth/mfa/verify.
+  if (result.status === "mfa_required") {
+    return res.status(200).json({ mfaRequired: true, challengeToken: result.challengeToken });
+  }
+
+  setCookies(res, result.session);
 
   // Matching cookie attributes are important when expiring the guest token.
   // Staff login leaves the guest cart untouched.
-  if (session.user.role === Role.CUSTOMER) {
+  if (result.session.user.role === Role.CUSTOMER) {
     res.clearCookie("cart_token", {
       ...commonCookieOptions,
       httpOnly: true,
@@ -105,7 +119,7 @@ authRoutes.post("/login", limitLogin, validate(loginSchema), async (req, res) =>
     });
   }
 
-  res.status(200).json({ user: session.user });
+  return res.status(200).json({ user: result.session.user });
 });
 
 authRoutes.post("/refresh", requireCsrf, async (req, res) => {
@@ -120,6 +134,48 @@ authRoutes.post("/logout", requireCsrf, async (req, res) => {
   await logout(typeof token === "string" ? token : undefined);
   clearCookies(res);
   res.status(204).end();
+});
+
+// MFA: complete a login challenged for a second factor.
+authRoutes.post("/mfa/verify", limitLogin, requireCsrf, validate(mfaVerifySchema), async (req, res) => {
+  const input = res.locals.validated.body as MfaVerifyInput;
+  const guestToken: unknown = req.cookies?.cart_token;
+  const session = await verifyMfaLogin(
+    input,
+    typeof guestToken === "string" ? guestToken : undefined,
+  );
+  setCookies(res, session);
+  if (session.user.role === Role.CUSTOMER) {
+    res.clearCookie("cart_token", {
+      ...commonCookieOptions,
+      httpOnly: true,
+      path: "/",
+    });
+  }
+  res.status(200).json({ user: session.user });
+});
+
+// MFA: generate a secret for the signed-in user (not yet active).
+authRoutes.post("/mfa/setup", requireAuth, requireCsrf, async (req, res) => {
+  const principal = res.locals.auth as { userId: string };
+  const { secret } = await setupMfa(principal.userId);
+  res.status(200).json({ secret });
+});
+
+// MFA: confirm a code to activate MFA, returning one-time recovery codes.
+authRoutes.post("/mfa/enable", requireAuth, requireCsrf, validate(mfaVerifyCodeSchema), async (req, res) => {
+  const principal = res.locals.auth as { userId: string };
+  const { code } = res.locals.validated.body as { code: string };
+  const result = await enableMfa(principal.userId, code);
+  res.status(200).json(result);
+});
+
+// MFA: turn MFA off (requires the current password).
+authRoutes.post("/mfa/disable", requireAuth, requireCsrf, validate(mfaDisableSchema), async (req, res) => {
+  const principal = res.locals.auth as { userId: string };
+  const { password } = res.locals.validated.body as { password: string };
+  await disableMfa(principal.userId, password);
+  res.status(200).json({ mfaEnabled: false });
 });
 
 authRoutes.get("/me", requireAuth, async (_req, res) => {

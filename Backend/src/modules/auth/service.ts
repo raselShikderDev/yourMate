@@ -1,8 +1,16 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Role, type User } from "@prisma/client";
-import { SignJWT } from "jose";
+import { SignJWT, jwtVerify } from "jose";
 import { env } from "../../config/env.js";
 import { ConflictError, UnauthorizedError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
+import {
+  generateRecoveryCodes,
+  generateTotpSecret,
+  hashRecoveryCode,
+  verifyRecoveryCode,
+  verifyTotp,
+} from "./totp.js";
 import { mergeGuestCart } from "../cart/service.js";
 import {
   createCustomer,
@@ -14,7 +22,7 @@ import {
   revokeFamily,
   rotateRefreshSession,
 } from "./repository.js";
-import type { LoginInput, RegisterInput } from "./schemas.js";
+import type { LoginInput, MfaVerifyInput, RegisterInput } from "./schemas.js";
 
 const refreshLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 const signingKey = new TextEncoder().encode(env.JWT_SECRET);
@@ -103,14 +111,82 @@ export async function register(input: RegisterInput): Promise<IssuedSession> {
   }
 }
 
+export type LoginResult =
+  | { status: "authenticated"; session: IssuedSession }
+  | { status: "mfa_required"; challengeToken: string };
+
+/** Sign a short-lived, single-purpose MFA challenge token naming the user. */
+async function signMfaChallenge(userId: string): Promise<string> {
+  return new SignJWT({ purpose: "mfa" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer("yourMate")
+    .setAudience("yourMate-api")
+    .setSubject(userId)
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(signingKey);
+}
+
+/** Read the user id from an MFA challenge token, or throw if invalid. */
+async function readMfaChallenge(token: string): Promise<string> {
+  try {
+    const { payload } = await jwtVerify(token, signingKey, {
+      issuer: "yourMate",
+      audience: "yourMate-api",
+    });
+    if (payload.purpose !== "mfa" || typeof payload.sub !== "string") {
+      throw new Error("bad purpose");
+    }
+    return payload.sub;
+  } catch {
+    throw new UnauthorizedError("This sign-in request has expired. Please sign in again.");
+  }
+}
+
+/**
+ * Verify a password and either issue a session or, when the account has MFA
+ * enabled, return a short-lived challenge the client must satisfy.
+ */
 export async function login(
   input: LoginInput,
   guestToken?: string,
-): Promise<IssuedSession> {
+): Promise<LoginResult> {
   const user = await findUserByEmail(input.email);
 
   if (!user || !(await Bun.password.verify(input.password, user.passwordHash))) {
     throw new UnauthorizedError("Invalid email or password");
+  }
+
+  if (user.mfaEnabled && user.totpSecret) {
+    // Defer the guest-cart merge until the challenge is satisfied, so a
+    // customer who abandons the MFA prompt is not silently logged in.
+    return { status: "mfa_required", challengeToken: await signMfaChallenge(user.id) };
+  }
+
+  if (user.role === Role.CUSTOMER) {
+    await mergeGuestCart(user.id, guestToken);
+  }
+
+  return { status: "authenticated", session: await issueSession(user) };
+}
+
+/**
+ * Complete an MFA login: verify the TOTP code (or a recovery code) against the
+ * challenge token's user and issue the session.
+ */
+export async function verifyMfaLogin(
+  input: MfaVerifyInput,
+  guestToken?: string,
+): Promise<IssuedSession> {
+  const userId = await readMfaChallenge(input.challengeToken);
+  const user = await findUserById(userId);
+  if (!user || !user.mfaEnabled || !user.totpSecret) {
+    throw new UnauthorizedError("Multi-factor authentication is not active for this account");
+  }
+
+  const totpValid = verifyTotp(user.totpSecret, input.code);
+  if (!totpValid && !(await consumeRecoveryCode(user, input.code))) {
+    throw new UnauthorizedError("Invalid authentication code");
   }
 
   if (user.role === Role.CUSTOMER) {
@@ -118,6 +194,25 @@ export async function login(
   }
 
   return issueSession(user);
+}
+
+/** Check and burn a single recovery code. Returns false when none matches. */
+async function consumeRecoveryCode(user: User, code: string): Promise<boolean> {
+  const remaining: string[] = [];
+  let matched = false;
+  for (const hashed of user.recoveryCodes) {
+    if (!matched && verifyRecoveryCode(code, hashed)) {
+      matched = true;
+    } else {
+      remaining.push(hashed);
+    }
+  }
+  if (!matched) return false;
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { recoveryCodes: remaining },
+  });
+  return true;
 }
 
 export async function refresh(token: string | undefined): Promise<IssuedSession> {
@@ -181,4 +276,55 @@ export async function getProfile(userId: string): Promise<PublicUser> {
   }
 
   return publicUser(user);
+}
+
+/**
+ * Begin MFA enrollment: generate a secret for the signed-in user. The secret
+ * is stored but not yet active; `enableMfa` activates it after the user proves
+ * they can produce a valid code.
+ */
+export async function setupMfa(userId: string): Promise<{ secret: string }> {
+  const secret = generateTotpSecret();
+  await prisma.user.update({
+    where: { id: userId },
+    data: { totpSecret: secret, mfaEnabled: false },
+  });
+  return { secret };
+}
+
+/** Confirm a code to activate MFA and return one-time recovery codes. */
+export async function enableMfa(
+  userId: string,
+  code: string,
+): Promise<{ recoveryCodes: string[] }> {
+  const user = await findUserById(userId);
+  if (!user?.totpSecret) {
+    throw new ConflictError("Start MFA setup before confirming it");
+  }
+  if (!verifyTotp(user.totpSecret, code)) {
+    throw new UnauthorizedError("Invalid authentication code");
+  }
+
+  const recoveryCodes = generateRecoveryCodes();
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      mfaEnabled: true,
+      recoveryCodes: recoveryCodes.map(hashRecoveryCode),
+    },
+  });
+  return { recoveryCodes };
+}
+
+/** Turn MFA off; requires the current password. */
+export async function disableMfa(userId: string, password: string): Promise<void> {
+  const user = await findUserById(userId);
+  if (!user) throw new UnauthorizedError("Account no longer exists");
+  if (!(await Bun.password.verify(password, user.passwordHash))) {
+    throw new UnauthorizedError("Invalid email or password");
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data: { mfaEnabled: false, totpSecret: null, recoveryCodes: [] },
+  });
 }
