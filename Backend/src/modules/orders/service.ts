@@ -1,5 +1,6 @@
 import { OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { mailer, trySend } from "../../lib/email/mailer.js";
 import { paymentProvider } from "../../lib/payments/provider.js";
 import { prisma } from "../../lib/prisma.js";
 import { ALLOWED, canTransition, type OrderStatusValue } from "../../orders/order-state.js";
@@ -228,7 +229,31 @@ export async function applyOrderTransition(
     await requestOrderRefund(orderId);
   }
 
-  return transition(scope, actor, change);
+  const detail = await transition(scope, actor, change);
+
+  // Notify the customer of the status change (best-effort, after commit). The
+  // order detail already carries the guest email for staff; customers get their
+  // own email. Skipped when there is no address to send to.
+  const recipient = await recipientForOrderDetail(detail);
+  if (recipient) {
+    await trySend(() => mailer.sendOrderStatusChange({
+      to: recipient,
+      orderNumber: detail.orderNumber,
+      status: detail.status,
+    }));
+  }
+
+  return detail;
+}
+
+/** Resolve the email a status notification goes to for a transitioned order. */
+async function recipientForOrderDetail(detail: OrderDetailDto): Promise<string | null> {
+  if (detail.guestEmail) return detail.guestEmail;
+  const order = await prisma.order.findUnique({
+    where: { orderNumber: detail.orderNumber },
+    select: { user: { select: { email: true } } },
+  });
+  return order?.user?.email ?? null;
 }
 
 export function cancelCustomerOrder(actor: Actor, orderNumber: string): Promise<OrderDetailDto> {
