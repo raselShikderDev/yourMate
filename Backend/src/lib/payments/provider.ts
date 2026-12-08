@@ -25,9 +25,23 @@ export type PaymentIntent = {
   transactionId: string;
 };
 
+export type RefundResult = {
+  provider: string;
+  refunded: boolean;
+  refundId: string;
+};
+
+export type RefundInput = {
+  transactionId: string;
+  /** Partial refund amount; omit to refund the full captured amount. */
+  amountCents?: number;
+};
+
 export interface PaymentProvider {
   readonly name: string;
   createPayment(input: CreatePaymentInput): Promise<PaymentIntent>;
+  /** Issue a refund against a previously captured payment. */
+  refund(input: RefundInput): Promise<RefundResult>;
 }
 
 const simulatedProvider: PaymentProvider = {
@@ -38,6 +52,13 @@ const simulatedProvider: PaymentProvider = {
       provider: "simulated",
       status: paid ? "paid" : "failed",
       transactionId: `sim_${paid ? "paid" : "fail"}_${orderId}_${amountCents}`,
+    };
+  },
+  async refund({ transactionId }) {
+    return {
+      provider: "simulated",
+      refunded: true,
+      refundId: `sim_refund_${transactionId}`,
     };
   },
 };
@@ -58,7 +79,7 @@ function signWebhook(payload: string, secret: string, timestamp: number): string
 }
 
 export interface StripeProvider extends PaymentProvider {
-  verifyWebhook(rawBody: string, signatureHeader: string): { id: string; succeeded: boolean };
+  verifyWebhook: (raw: string, sig: string) => { id: string; succeeded: boolean };
 }
 
 function createStripeProvider(secret: string): StripeProvider {
@@ -98,6 +119,34 @@ function createStripeProvider(secret: string): StripeProvider {
         // The intent is not settled until the webhook confirms it.
         status: "pending",
         transactionId: payload.id,
+      };
+    },
+    async refund({ transactionId, amountCents }) {
+      const params = new URLSearchParams({ payment_intent: transactionId });
+      if (amountCents !== undefined) {
+        params.set("amount", String(amountCents));
+      }
+
+      const response = await fetch(`${apiBase}/refunds`, {
+        method: "POST",
+        headers: stripeHeaders(secret),
+        body: params,
+      });
+
+      const payload = (await response.json()) as {
+        id?: string;
+        status?: string;
+        error?: { message?: string };
+      };
+
+      if (!response.ok || !payload.id) {
+        throw new Error(`Stripe refund failed: ${payload.error?.message ?? response.status}`);
+      }
+
+      return {
+        provider: "stripe",
+        refunded: payload.status === "succeeded",
+        refundId: payload.id,
       };
     },
     verifyWebhook(rawBody, signatureHeader) {

@@ -75,7 +75,6 @@ describe("stripe provider", () => {
       json: async () => payload,
     });
   }
-
   it("creates a payment intent and reports it as pending confirmation", async () => {
     vi.stubEnv("PAYMENT_PROVIDER", "stripe");
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_abc");
@@ -158,5 +157,50 @@ describe("stripe provider", () => {
         verifyWebhook: (raw: string, sig: string) => unknown;
       }).verifyWebhook(payload, `t=${timestamp},v1=${signature}`),
     ).toThrow(/signature/i);
+  });
+
+  it("issues a refund through the gateway", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "stripe");
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_abc");
+    const fetchMock = stubFetch({ id: "re_123", status: "succeeded" });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { paymentProvider } = await import("../../src/lib/payments/provider.js");
+    const stripe = paymentProvider as typeof paymentProvider & {
+      refund?: (input: { transactionId: string; amountCents?: number }) => Promise<{ provider: string; refunded: boolean; refundId: string }>;
+    };
+    expect(typeof stripe.refund).toBe("function");
+
+    const result = await stripe.refund!({ transactionId: "pi_123", amountCents: 1000 });
+    expect(result).toMatchObject({ provider: "stripe", refunded: true, refundId: "re_123" });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.stripe.com/v1/refunds");
+    expect(String(init?.body)).toContain("payment_intent=pi_123");
+    expect(String(init?.body)).toContain("amount=1000");
+  });
+
+  it("throws when the gateway rejects the refund", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "stripe");
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_abc");
+    vi.stubGlobal("fetch", stubFetch({ error: { message: "already refunded" } }, { ok: false, status: 400 }));
+
+    const { paymentProvider } = await import("../../src/lib/payments/provider.js");
+    const stripe = paymentProvider as typeof paymentProvider & {
+      refund?: (input: { transactionId: string; amountCents?: number }) => Promise<unknown>;
+    };
+    await expect(stripe.refund!({ transactionId: "pi_123" })).rejects.toThrow(/already refunded/);
+  });
+});
+
+describe("simulated provider refund", () => {
+  it("refunds synchronously", async () => {
+    const { paymentProvider } = await import("../../src/lib/payments/provider.js");
+    const sim = paymentProvider as typeof paymentProvider & {
+      refund?: (input: { transactionId: string; amountCents?: number }) => Promise<{ provider: string; refunded: boolean; refundId: string }>;
+    };
+    expect(typeof sim.refund).toBe("function");
+    const result = await sim.refund!({ transactionId: "sim_paid_order_1000" });
+    expect(result).toMatchObject({ provider: "simulated", refunded: true });
+    expect(result.refundId).toMatch(/^sim_refund_/);
   });
 });

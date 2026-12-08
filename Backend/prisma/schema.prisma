@@ -41,6 +41,7 @@ enum OrderStatus {
   DELIVERED
   COMPLETED
   CANCELLED
+  REFUNDED
 }
 
 enum PaymentStatus {
