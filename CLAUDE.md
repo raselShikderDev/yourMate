@@ -2,6 +2,15 @@
 
 This file contains project-specific architecture and development workflows for the ShopMate e-commerce application.
 
+## Git Commit & Push Policy (strict)
+
+When committing or pushing in this repository:
+
+- **No Co-Authored-By trailer.** Do not add `Co-Authored-By: Claude Code <noreply@anthropic.com>` or any other co-author trailer to commit messages.
+- **Commits must attribute to the user's own git identity** (Rasel SHikder / rasel.sikder777.rk@gmail.com) so the work reflects directly on their profile activity.
+- **The user makes the push.** When the user asks to push, they want the commit attributed to them and visible in their GitHub activity graph.
+- Do not attribute work to the AI in the commit message body or description.
+
 ## Architecture Overview
 
 ShopMate is a production-grade, single-retailer e-commerce platform architected as a Bun monorepo with:
