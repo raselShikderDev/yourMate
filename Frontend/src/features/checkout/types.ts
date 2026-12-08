@@ -15,6 +15,7 @@ export type CheckoutInput = {
   address: CheckoutAddress;
   shippingMethod: ShippingMethod;
   email?: string;
+  couponCode?: string;
 };
 
 export type CheckoutOrderItem = {
@@ -36,6 +37,7 @@ export type CheckoutResponse = {
   subtotalCents: number;
   shippingCents: number;
   taxCents: number;
+  discountCents: number;
   totalCents: number;
   items: CheckoutOrderItem[];
   createdAt: string;
