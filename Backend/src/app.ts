@@ -17,6 +17,7 @@ import { checkoutRoutes } from "./modules/checkout/routes.js";
 import { customerOrderRoutes } from "./modules/orders/routes.js";
 import { liveEventRoutes } from "./modules/live-events/routes.js";
 import { paymentRoutes } from "./modules/payments/routes.js";
+import { couponRoutes } from "./modules/coupons/routes.js";
 
 export const app = express();
 
@@ -66,6 +67,7 @@ app.use("/api/v1/store/live-events", (_req, res, next) => {
 
 app.use("/api/v1/admin", requireAuth, requireStaff, requireCsrf);
 app.use("/api/v1/admin/orders", adminOrderRoutes);
+app.use("/api/v1/admin/coupons", couponRoutes);
 
 app.use("/api/v1/account", requireAuth, requireCustomer, requireCsrf);
 app.use("/api/v1/account/orders", customerOrderRoutes);

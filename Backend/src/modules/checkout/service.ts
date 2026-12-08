@@ -12,6 +12,7 @@ import { hashOpaqueToken, isOpaqueToken } from "../../lib/ids.js";
 import { paymentProvider } from "../../lib/payments/provider.js";
 import { prisma } from "../../lib/prisma.js";
 import { computeTaxCents } from "./tax.js";
+import { validateCoupon, type CouponShape } from "../coupons/discount.js";
 import * as carts from "../cart/repository.js";
 import type { CartIdentity } from "../cart/service.js";
 import { reserveInventory } from "../inventory/inventory.service.js";
@@ -149,10 +150,25 @@ export async function placeOrder(
       totalCents: variant.priceCents * quantity,
     }));
     const subtotalCents = items.reduce((sum, item) => sum + item.totalCents, 0);
+
+    // Validate and price the optional coupon against the merchandise subtotal.
+    // A locked-for-update coupon row prevents two checkouts from over-spending
+    // a capped coupon.
+    let coupon: CouponShape | null = null;
+    if (input.couponCode) {
+      coupon = await checkout.lockCouponForUpdate(tx, input.couponCode);
+      if (coupon) validateCoupon(coupon, subtotalCents);
+      else throw new ValidationError([
+        { field: "body.couponCode", message: "This coupon code is not valid" },
+      ]);
+    }
+    const discountCents = coupon ? validateCoupon(coupon, subtotalCents) : 0;
+    // Tax and shipping apply after the discount; tax is charged on the
+    // discounted merchandise subtotal for the destination country.
+    const taxableCents = subtotalCents - discountCents;
     const shippingCents = shippingPrices[input.shippingMethod];
-    // Tax is charged on the merchandise subtotal for the destination country.
-    const taxCents = computeTaxCents(subtotalCents, input.address.country);
-    const totalCents = subtotalCents + shippingCents + taxCents;
+    const taxCents = computeTaxCents(taxableCents, input.address.country);
+    const totalCents = taxableCents + shippingCents + taxCents;
     if (
       items.some((item) => item.unitPriceCents < 0) ||
       !Number.isSafeInteger(totalCents) ||
@@ -196,6 +212,8 @@ export async function placeOrder(
       subtotalCents,
       shippingCents,
       taxCents,
+      discountCents,
+      couponCode: coupon?.code ?? null,
       totalCents,
       items,
       paymentStatus,
@@ -213,11 +231,15 @@ export async function placeOrder(
       subtotalCents,
       shippingCents,
       taxCents,
+      discountCents,
       totalCents,
       items,
       createdAt: order.createdAt.toISOString(),
     };
     await checkout.clearCart(tx, cartId);
+    // Redeem the coupon only after the order is written, so an exhausted coupon
+    // is never counted against a checkout that did not complete.
+    if (coupon) await checkout.redeemCoupon(tx, coupon.code);
     await checkout.completeKey(tx, keyIdentity, body);
 
     return { status: 201, body, replayed: false };

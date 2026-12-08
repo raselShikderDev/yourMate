@@ -28,6 +28,8 @@ export const checkoutSchema = z.object({
   address: checkoutAddressSchema,
   shippingMethod: z.enum(["standard", "express"]),
   email: z.string().email().max(254).optional(),
+  // Optional discount code. An unrecognized code is rejected at checkout.
+  couponCode: z.string().trim().min(1).max(40).optional(),
 }).strict();
 
 export const idempotencyKeySchema = z.string().min(1).max(128);
@@ -62,6 +64,7 @@ export const checkoutResponseSchema = z.object({
   subtotalCents: centsSchema,
   shippingCents: centsSchema,
   taxCents: centsSchema,
+  discountCents: centsSchema,
   totalCents: centsSchema,
   items: z.array(checkoutOrderItemSchema).min(1),
   createdAt: z.string().datetime(),

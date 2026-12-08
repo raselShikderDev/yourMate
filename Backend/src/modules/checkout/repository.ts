@@ -6,6 +6,7 @@ import {
   type Prisma,
 } from "@prisma/client";
 import { InternalServerError } from "../../lib/errors.js";
+import type { CouponShape } from "../coupons/discount.js";
 import type {
   CheckoutInput,
   CheckoutOrderItem,
@@ -93,6 +94,8 @@ type OrderWrite = {
   subtotalCents: number;
   shippingCents: number;
   taxCents: number;
+  discountCents: number;
+  couponCode: string | null;
   totalCents: number;
   items: CheckoutOrderItem[];
   paymentStatus: CheckoutResponse["paymentStatus"];
@@ -133,6 +136,8 @@ export async function createOrder(
       subtotalCents: order.subtotalCents,
       shippingCents: order.shippingCents,
       taxCents: order.taxCents,
+      discountCents: order.discountCents,
+      couponCode: order.couponCode,
       totalCents: order.totalCents,
       items: {
         create: order.items.map((item) => ({
@@ -161,6 +166,48 @@ export async function createOrder(
       },
     },
     select: { createdAt: true },
+  });
+}
+
+/**
+ * Lock a coupon row for update during checkout so a capped coupon cannot be
+ * overspent by concurrent checkouts. Returns null when the code is unknown.
+ */
+export async function lockCouponForUpdate(
+  tx: Prisma.TransactionClient,
+  code: string,
+): Promise<CouponShape | null> {
+  const rows = await tx.$queryRaw<Array<{
+    code: string;
+    percentOffBps: number | null;
+    amountOffCents: number | null;
+    minSubtotalCents: number;
+    maxRedemptions: number | null;
+    timesRedeemed: number;
+    expiresAt: Date | null;
+    active: boolean;
+  }>>`
+    SELECT "code", "percent_off_bps" AS "percentOffBps",
+           "amount_off_cents" AS "amountOffCents",
+           "min_subtotal_cents" AS "minSubtotalCents",
+           "max_redemptions" AS "maxRedemptions",
+           "times_redeemed" AS "timesRedeemed",
+           "expires_at" AS "expiresAt", "active"
+    FROM "coupons"
+    WHERE "code" = ${code}
+    FOR UPDATE
+  `;
+  return rows[0] ?? null;
+}
+
+/** Record a coupon redemption against a completed checkout. */
+export async function redeemCoupon(
+  tx: Prisma.TransactionClient,
+  code: string,
+): Promise<void> {
+  await tx.coupon.update({
+    where: { code },
+    data: { timesRedeemed: { increment: 1 } },
   });
 }
 

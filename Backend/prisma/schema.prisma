@@ -266,6 +266,8 @@ model Order {
   subtotalCents     Int                  @map("subtotal_cents")
   shippingCents     Int                  @map("shipping_cents")
   taxCents          Int                  @default(0) @map("tax_cents")
+  discountCents     Int                  @default(0) @map("discount_cents")
+  couponCode        String?              @map("coupon_code")
   totalCents        Int                  @map("total_cents")
   user              User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
   shippingAddress   Address              @relation(fields: [shippingAddressId], references: [id])
@@ -308,6 +310,26 @@ model OrderStatusHistory {
   createdAt       DateTime    @default(now()) @map("created_at")
 
   @@map("order_status_history")
+}
+
+/// A discount code applied at checkout. `percentOff` is basis points off the
+/// merchandise subtotal (e.g. 1000 = 10%); `amountOffCents` is a flat amount.
+/// At most one is set; a coupon is inactive past its expiry or when usage is
+/// exhausted.
+model Coupon {
+  id             String    @id @default(uuid())
+  code           String    @unique
+  percentOffBps  Int?      @map("percent_off_bps")
+  amountOffCents Int?      @map("amount_off_cents")
+  minSubtotalCents Int     @default(0) @map("min_subtotal_cents")
+  maxRedemptions Int?      @map("max_redemptions")
+  timesRedeemed  Int       @default(0) @map("times_redeemed")
+  expiresAt      DateTime? @map("expires_at")
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@map("coupons")
 }
 
 model PaymentRecord {
