@@ -70,6 +70,7 @@ const statusPaths: Record<OrderStatusValue, readonly OrderStatusValue[]> = {
   delivered: ["pending", "confirmed", "processing", "shipped", "delivered"],
   completed: ["pending", "confirmed", "processing", "shipped", "delivered", "completed"],
   cancelled: ["pending", "confirmed", "cancelled"],
+  refunded: ["pending", "confirmed", "processing", "shipped", "delivered", "completed", "refunded"],
 };
 
 const reasons: Record<OrderStatusValue, string | null> = {
@@ -80,6 +81,7 @@ const reasons: Record<OrderStatusValue, string | null> = {
   delivered: "Delivery confirmed in demo",
   completed: "Order closed",
   cancelled: "Customer requested cancellation",
+  refunded: "Order refunded",
 };
 
 const records = new Map<string, StoredOrder>();
