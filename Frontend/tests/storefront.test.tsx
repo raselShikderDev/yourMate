@@ -95,7 +95,7 @@ describe("yourMate product and cart pages", () => {
 
     const cartWith = (quantity: number) => ({
       id: "preview-cart",
-      currency: "USD",
+      currency: "USD" as const,
       items: [{
         variantId: variant.id, productId: pack.id, productName: pack.name, slug: pack.slug,
         variantName: variant.name, sku: variant.sku, unitPriceCents: variant.priceCents,
