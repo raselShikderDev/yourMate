@@ -111,7 +111,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
           yourMate
         </Link>
 
-        <div className="rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-[var(--shadow)] sm:p-8">
+        <div className="rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-(--shadow) sm:p-8">
           <p className="mb-2 text-xs font-semibold tracking-[0.16em] text-accent-foreground uppercase">
             {mode === "staff" ? "Order desk" : "Your yourMate"}
           </p>

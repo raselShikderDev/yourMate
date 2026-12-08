@@ -66,7 +66,7 @@ export default function OrdersPage() {
               <li key={order.id}>
                 <Link
                   href={`/account/orders/${encodeURIComponent(order.orderNumber)}`}
-                  className="flex min-h-24 flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground transition hover:-translate-y-0.5 hover:shadow-[var(--shadow)]"
+                  className="flex min-h-24 flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground transition hover:-translate-y-0.5 hover:shadow-(--shadow)"
                 >
                   <span className="min-w-0">
                     <strong className="block">{order.orderNumber}</strong>

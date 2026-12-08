@@ -13,7 +13,7 @@ export default function HomePage() {
           <p className="max-w-md text-base leading-relaxed text-muted-foreground">Thoughtful essentials for your desk, your home, and the days in between.</p>
           <Link href="/products" className={`${actionClass} gap-2`}>Explore the shop <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
-        <div className="w-full overflow-hidden rounded-3xl bg-accent md:w-1/2"><ProductArt subject="everyday carry bag" className="aspect-[4/3] w-full" /></div>
+        <div className="w-full overflow-hidden rounded-3xl bg-accent md:w-1/2"><ProductArt subject="everyday carry bag" className="aspect-4/3 w-full" /></div>
       </section>
       <section className="border-t border-border bg-card px-4 py-14 text-card-foreground sm:px-6">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">

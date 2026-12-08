@@ -62,7 +62,7 @@ export default function AdminLoginPage() {
           Back to yourMate
         </Link>
 
-        <div className="rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-[var(--shadow)] sm:p-8">
+        <div className="rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-(--shadow) sm:p-8">
           <div className="mb-7 grid size-12 place-items-center rounded-xl bg-accent text-accent-foreground">
             <LockKeyhole size={23} aria-hidden="true" />
           </div>
