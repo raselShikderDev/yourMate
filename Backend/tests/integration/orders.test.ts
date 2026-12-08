@@ -9,6 +9,7 @@ import {
   ProductStatus,
   Role,
 } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { SignJWT } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -282,7 +283,9 @@ describe("customer and staff orders against PostgreSQL", () => {
       throw new Error("Set TEST_DATABASE_URL to a migrated database ending in _test and set TEST_REDIS_URL.");
     }
 
-    database = new PrismaClient({ datasourceUrl: dbUrl });
+    database = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: dbUrl, max: 5 }),
+    });
     fixtures = await createFixtures(database);
     api = await startApi(dbUrl, redisUrl);
   }, 35_000);

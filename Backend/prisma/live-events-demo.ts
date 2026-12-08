@@ -47,8 +47,11 @@ async function main() {
   console.log("Subscription is live. Inserting a row…");
 
   // Insert through Prisma so this is a real write on the same database.
-  const { default: { PrismaClient } } = await import("@prisma/client");
-  const prisma = new PrismaClient();
+  const { PrismaClient } = await import("@prisma/client");
+  const { PrismaPg } = await import("@prisma/adapter-pg");
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+  });
   const message = `hello realtime ${randomUUID().slice(0, 8)}`;
   const inserted = await prisma.liveEvent.create({ data: { message } });
   console.log(`Inserted row ${inserted.id} ("${inserted.message}")`);

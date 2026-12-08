@@ -1,3 +1,4 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { logger } from "./logger.js";
 import { databaseUrl, env } from "../config/env.js";
@@ -8,8 +9,17 @@ declare global {
 }
 
 function createPrismaClient(): PrismaClient {
+  // Prisma 7 requires a driver adapter instead of datasourceUrl. The app
+  // connects through the pooled DATABASE_URL; Neon's pooled endpoint (PgBouncer)
+  // keeps connection counts low. Migrations/seed use the direct URL via
+  // prisma7.config.ts.
+  const adapter = new PrismaPg({
+    connectionString: databaseUrl,
+    max: env.NODE_ENV === "test" ? 5 : 10,
+  });
+
   const client = new PrismaClient({
-    datasourceUrl: databaseUrl,
+    adapter,
     log:
       env.NODE_ENV === "development"
         ? [

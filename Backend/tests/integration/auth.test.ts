@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type AddressInfo } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { Redis } from "ioredis";
 import request from "supertest";
@@ -101,7 +102,9 @@ beforeAll(async () => {
   loopbackEndpoint(databaseUrl, "/yourMate_test");
   loopbackEndpoint(redisUrl, "/15");
 
-  db = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+  db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: databaseUrl, max: 5 }),
+  });
   await db.$connect();
   cache = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1 });
   await cache.connect();
