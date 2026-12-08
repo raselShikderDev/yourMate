@@ -11,6 +11,7 @@ import {
 import { hashOpaqueToken, isOpaqueToken } from "../../lib/ids.js";
 import { paymentProvider } from "../../lib/payments/provider.js";
 import { prisma } from "../../lib/prisma.js";
+import { computeTaxCents } from "./tax.js";
 import * as carts from "../cart/repository.js";
 import type { CartIdentity } from "../cart/service.js";
 import { reserveInventory } from "../inventory/inventory.service.js";
@@ -149,7 +150,9 @@ export async function placeOrder(
     }));
     const subtotalCents = items.reduce((sum, item) => sum + item.totalCents, 0);
     const shippingCents = shippingPrices[input.shippingMethod];
-    const totalCents = subtotalCents + shippingCents;
+    // Tax is charged on the merchandise subtotal for the destination country.
+    const taxCents = computeTaxCents(subtotalCents, input.address.country);
+    const totalCents = subtotalCents + shippingCents + taxCents;
     if (
       items.some((item) => item.unitPriceCents < 0) ||
       !Number.isSafeInteger(totalCents) ||
@@ -192,6 +195,7 @@ export async function placeOrder(
       shippingMethod: input.shippingMethod,
       subtotalCents,
       shippingCents,
+      taxCents,
       totalCents,
       items,
       paymentStatus,
@@ -208,6 +212,7 @@ export async function placeOrder(
       shippingMethod: input.shippingMethod,
       subtotalCents,
       shippingCents,
+      taxCents,
       totalCents,
       items,
       createdAt: order.createdAt.toISOString(),

@@ -92,6 +92,7 @@ type OrderWrite = {
   shippingMethod: CheckoutInput["shippingMethod"];
   subtotalCents: number;
   shippingCents: number;
+  taxCents: number;
   totalCents: number;
   items: CheckoutOrderItem[];
   paymentStatus: CheckoutResponse["paymentStatus"];
@@ -131,6 +132,7 @@ export async function createOrder(
       status: OrderStatus.PENDING,
       subtotalCents: order.subtotalCents,
       shippingCents: order.shippingCents,
+      taxCents: order.taxCents,
       totalCents: order.totalCents,
       items: {
         create: order.items.map((item) => ({

@@ -265,6 +265,7 @@ model Order {
   shippingMethod    ShippingMethod       @default(STANDARD) @map("shipping_method")
   subtotalCents     Int                  @map("subtotal_cents")
   shippingCents     Int                  @map("shipping_cents")
+  taxCents          Int                  @default(0) @map("tax_cents")
   totalCents        Int                  @map("total_cents")
   user              User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
   shippingAddress   Address              @relation(fields: [shippingAddressId], references: [id])

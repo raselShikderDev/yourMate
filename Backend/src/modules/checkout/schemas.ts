@@ -61,6 +61,7 @@ export const checkoutResponseSchema = z.object({
   shippingMethod: z.enum(["standard", "express"]),
   subtotalCents: centsSchema,
   shippingCents: centsSchema,
+  taxCents: centsSchema,
   totalCents: centsSchema,
   items: z.array(checkoutOrderItemSchema).min(1),
   createdAt: z.string().datetime(),

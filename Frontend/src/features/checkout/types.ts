@@ -30,11 +30,12 @@ export type CheckoutResponse = {
   id: string;
   orderNumber: string;
   status: "pending";
-  paymentStatus: "paid" | "failed";
+  paymentStatus: "paid" | "failed" | "pending";
   currency: "USD";
   shippingMethod: ShippingMethod;
   subtotalCents: number;
   shippingCents: number;
+  taxCents: number;
   totalCents: number;
   items: CheckoutOrderItem[];
   createdAt: string;

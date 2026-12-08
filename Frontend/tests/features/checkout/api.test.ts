@@ -25,7 +25,8 @@ const orderStub: CheckoutResponse = {
   shippingMethod: "standard",
   subtotalCents: 7_900,
   shippingCents: 500,
-  totalCents: 8_400,
+  taxCents: 573,
+  totalCents: 8_973,
   items: [],
   createdAt: "2026-12-09T00:00:00.000Z",
 };

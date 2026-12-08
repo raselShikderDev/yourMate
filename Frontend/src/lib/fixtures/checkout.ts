@@ -132,6 +132,7 @@ export function fixtureCheckout(input: CheckoutInput, key: string): CheckoutResp
     shippingMethod: parsed.data.shippingMethod,
     subtotalCents: cart.subtotalCents,
     shippingCents,
+    taxCents: 0,
     totalCents,
     items,
     createdAt: new Date().toISOString(),

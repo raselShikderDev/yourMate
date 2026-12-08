@@ -191,7 +191,9 @@ describe("checkout against PostgreSQL", () => {
       orderNumber: /^SM-\d+$/,
       subtotalCents: 3200,
       shippingCents: 500,
-      totalCents: 3700,
+      // US sales tax at the default 7.25% rate on a 3,200-cent subtotal.
+      taxCents: 232,
+      totalCents: 3932,
       status: "pending",
       paymentStatus: "paid",
     });
