@@ -162,7 +162,15 @@ export async function placeOrder(
     }
 
     const id = randomUUID();
-    await reserveInventory(tx, items, id);
+    await reserveInventory(
+      tx,
+      items.map((item) => ({
+        variantId: item.variantId,
+        sku: item.sku,
+        quantity: item.quantity,
+      })),
+      id,
+    );
 
     const orderNumber = await checkout.nextOrderNumber(tx);
     const paymentStatus = env.SIMULATED_PAYMENT_MODE === "auto_paid" ? "paid" : "failed";

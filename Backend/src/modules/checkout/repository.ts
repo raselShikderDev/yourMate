@@ -102,7 +102,17 @@ export async function createOrder(
   order: OrderWrite,
 ): Promise<{ createdAt: Date }> {
   const address = await tx.address.create({
-    data: { ...order.address, userId: order.customerId },
+    data: {
+      userId: order.customerId,
+      fullName: order.address.fullName,
+      line1: order.address.line1,
+      line2: order.address.line2,
+      city: order.address.city,
+      state: order.address.state,
+      postalCode: order.address.postalCode,
+      country: order.address.country,
+      phone: order.address.phone,
+    },
     select: { id: true },
   });
 
@@ -120,7 +130,16 @@ export async function createOrder(
       subtotalCents: order.subtotalCents,
       shippingCents: order.shippingCents,
       totalCents: order.totalCents,
-      items: { create: order.items },
+      items: {
+        create: order.items.map((item) => ({
+          variantId: item.variantId,
+          productName: item.productName,
+          sku: item.sku,
+          unitPriceCents: item.unitPriceCents,
+          quantity: item.quantity,
+          totalCents: item.totalCents,
+        })),
+      },
       statusHistories: {
         create: { fromStatus: null, toStatus: OrderStatus.PENDING },
       },

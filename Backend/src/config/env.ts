@@ -5,6 +5,9 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().min(1).optional(),
   NEON_DATABASE_URL: z.string().min(1).optional(),
+  DATABASE_URL_UNPOOLED: z.string().min(1).optional(),
+  NEON_REALTIME_URL: z.string().min(1).optional(),
+  NEON_REALTIME_SECRET: z.string().min(1).optional(),
   REDIS_URL: z.string().min(1, "REDIS_URL is required"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters long"),
   REFRESH_SECRET: z.string().min(32, "REFRESH_SECRET must be at least 32 characters long"),
@@ -40,3 +43,23 @@ export const env = loadEnv();
 export const databaseUrl = (env.NODE_ENV === "test"
   ? env.DATABASE_URL
   : env.NEON_DATABASE_URL ?? env.DATABASE_URL)!;
+
+/**
+ * Direct (unpooled) database URL for tools and batch jobs that do many
+ * sequential round-trips (Prisma Migrate, the seed). Neon's pooled endpoint
+ * (PgBouncer in transaction mode) can drop such connections mid-run, which
+ * Prisma reports as P1001 even though the compute is up. Falls back to the
+ * pooled URL when no unpooled URL is configured (e.g. local Docker).
+ */
+export const directDatabaseUrl = (env.DATABASE_URL_UNPOOLED
+  ?? env.DATABASE_URL)!;
+
+/** Database name from DATABASE_URL, needed by Neon Realtime's `db` option. */
+export function realtimeDbName(): string {
+  const url = new URL(databaseUrl);
+  const dbName = url.pathname.replace(/^\//, "");
+  if (!dbName) {
+    throw new Error("Could not determine database name from DATABASE_URL");
+  }
+  return dbName;
+}

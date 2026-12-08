@@ -15,6 +15,7 @@ import { cartRoutes } from "./modules/cart/routes.js";
 import { catalogRoutes } from "./modules/catalog/routes.js";
 import { checkoutRoutes } from "./modules/checkout/routes.js";
 import { customerOrderRoutes } from "./modules/orders/routes.js";
+import { liveEventRoutes } from "./modules/live-events/routes.js";
 
 export const app = express();
 
@@ -54,6 +55,10 @@ app.use("/api/v1/auth", (_req, res, next) => {
 app.use("/api/v1/store", catalogRoutes);
 app.use("/api/v1/store/cart", cartRoutes);
 app.use("/api/v1/store/checkout", checkoutRoutes);
+app.use("/api/v1/store/live-events", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+}, liveEventRoutes);
 
 app.use("/api/v1/admin", requireAuth, requireStaff, requireCsrf);
 app.use("/api/v1/admin/orders", adminOrderRoutes);
