@@ -1,24 +1,17 @@
-import { fixtureStaffOrder, fixtureStaffOrders, fixtureTransitionStaffOrder } from "../../lib/fixtures/orders";
-import { fixtureDelay } from "../../lib/fixtures/runtime";
+import { apiClient } from "../../lib/api/client";
 import type { OrderTransitionInput, StaffOrderDetailDto, StaffOrderPageDto, StaffOrderQuery } from "./types";
 
 export async function listStaffOrders(query: StaffOrderQuery = {}): Promise<StaffOrderPageDto> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay(280);
-  return fixtureStaffOrders(query);
+  return apiClient.get('/admin/orders', { params: query }).then((res) => res.data);
 }
 
 export async function getStaffOrder(orderNumber: string): Promise<StaffOrderDetailDto> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay(240);
-  return fixtureStaffOrder(orderNumber);
+  return apiClient.get(`/admin/orders/${orderNumber}`).then((res) => res.data);
 }
 
 export async function transitionStaffOrder(
   orderNumber: string,
   input: OrderTransitionInput,
 ): Promise<StaffOrderDetailDto> {
-  // INTEGRATION POINT: replace body with apiClient call
-  await fixtureDelay(340);
-  return fixtureTransitionStaffOrder(orderNumber, input);
+  return apiClient.post(`/admin/orders/${orderNumber}/transition`, input).then((res) => res.data);
 }
