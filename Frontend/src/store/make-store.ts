@@ -4,11 +4,12 @@ import auth from "../features/auth/slice";
 import cart from "../features/cart/slice";
 import catalog from "../features/catalog/slice";
 import checkout from "../features/checkout/slice";
+import liveEvents from "../features/live-events/slice";
 import orders from "../features/orders/slice";
 
 export function makeStore() {
   return configureStore({
-    reducer: { auth, catalog, cart, checkout, orders, adminOrders },
+    reducer: { auth, catalog, cart, checkout, orders, adminOrders, liveEvents },
     devTools: false,
   });
 }
