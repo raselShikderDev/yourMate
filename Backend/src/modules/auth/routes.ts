@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { Role } from "@prisma/client";
 import type { CookieOptions } from "express";
 import { Router } from "express";
@@ -85,6 +86,23 @@ function clearCookies(res: import("express").Response): void {
   });
 }
 
+/**
+ * An MFA challenge deliberately issues no session (no access/refresh token).
+ * It still must hand the client a fresh CSRF token, though: logout (and any
+ * prior expiry) has already cleared the old one, and POST /auth/mfa/verify is
+ * CSRF-protected (double-submit). Without this the challenge deadlocks — the
+ * client can never present the token the verify endpoint requires.
+ */
+function setChallengeCookies(
+  res: Parameters<typeof setCookies>[0],
+): void {
+  res.cookie("csrf_token", randomBytes(32).toString("base64url"), {
+    ...commonCookieOptions,
+    path: "/",
+    maxAge: 5 * 60 * 1000,
+  });
+}
+
 authRoutes.post("/register", validate(registerSchema), async (_req, res) => {
   const input = res.locals.validated.body as RegisterInput;
   const session = await register(input);
@@ -102,8 +120,10 @@ authRoutes.post("/login", limitLogin, validate(loginSchema), async (req, res) =>
   );
 
   // An MFA-enabled account gets a short-lived challenge instead of a session;
-  // it completes sign-in at /auth/mfa/verify.
+  // it completes sign-in at /auth/mfa/verify. The challenge must still issue a
+  // CSRF cookie so the verify POST can satisfy requireCsrf.
   if (result.status === "mfa_required") {
+    setChallengeCookies(res);
     return res.status(200).json({ mfaRequired: true, challengeToken: result.challengeToken });
   }
 

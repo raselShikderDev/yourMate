@@ -1,8 +1,17 @@
 import { Prisma, Role, type RefreshSession, type User } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 
+/**
+ * Look a user up by email, normalizing to lowercase first.
+ *
+ * Emails are lowercased on write (auth/schemas.ts), so stored values are
+ * already lowercase; normalizing here too makes lookups tolerant of any
+ * mixed-case value that predates that guarantee. This is the Prisma-compatible
+ * way to get case-insensitive behavior — a `lower(email)` DB index would break
+ * `upsert`'s `ON CONFLICT (email)` conflict target (raw-column index required).
+ */
 export function findUserByEmail(email: string): Promise<User | null> {
-  return prisma.user.findUnique({ where: { email } });
+  return prisma.user.findUnique({ where: { email: email.toLowerCase() } });
 }
 
 export function findUserById(id: string): Promise<User | null> {

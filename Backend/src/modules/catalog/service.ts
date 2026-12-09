@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import { NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import {
@@ -81,35 +80,29 @@ function productDto(product: CatalogProductRow): CatalogProductDto {
 }
 
 export async function listCategories(): Promise<{ items: CategoryDto[] }> {
-  return prisma.$transaction(async (tx) => ({
-    items: await findCategories(tx),
-  }));
+  // Read-only queries run without a wrapping transaction: each find is
+  // individually consistent, and opening a RepeatableRead transaction here
+  // forces a pooled-connection acquisition + extra round-trips that time out
+  // (Prisma P2028) against Neon's transaction-mode pooler under cold pools.
+  return { items: await findCategories(prisma) };
 }
 
 export async function listProducts(query: CatalogQuery): Promise<CatalogPageDto> {
-  return prisma.$transaction(async (tx) => {
-    const total = await countProducts(tx, query);
-    const products = await findProducts(tx, query);
+  const total = await countProducts(prisma, query);
+  const products = await findProducts(prisma, query);
 
-    return {
-      items: products.map(productDto),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
-  }, {
-    isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-  });
+  return {
+    items: products.map(productDto),
+    total,
+    page: query.page,
+    pageSize: query.pageSize,
+  };
 }
 
 export async function getProduct(slug: string): Promise<CatalogProductDto> {
-  return prisma.$transaction(async (tx) => {
-    const product = await findProductBySlug(tx, slug);
-    if (!product) {
-      throw new NotFoundError("Product not found");
-    }
-    return productDto(product);
-  }, {
-    isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-  });
+  const product = await findProductBySlug(prisma, slug);
+  if (!product) {
+    throw new NotFoundError("Product not found");
+  }
+  return productDto(product);
 }

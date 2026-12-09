@@ -66,7 +66,15 @@ export type OrderPageDto = {
   pageSize: number;
 };
 
-const readOptions = { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead };
+// Reads use RepeatableRead for a consistent page. Neon's transaction-mode
+// pooler can take >2s (Prisma's default maxWait) to hand back a connection on a
+// cold pool, which surfaced as P2028 "unable to start a transaction"; raise
+// maxWait/timeout so a cold start is tolerated instead of 500-ing.
+const readOptions = {
+  isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+  maxWait: 15_000,
+  timeout: 20_000,
+};
 const customerScope = (userId: string): orders.OrderScope => ({ kind: "customer", userId });
 const staffScope: orders.OrderScope = { kind: "staff" };
 

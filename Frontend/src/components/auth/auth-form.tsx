@@ -62,7 +62,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
   });
 
   async function submit(values: FormValues) {
-    if (form.formState.isSubmitting) return;
+    // handleSubmit already serialises submissions (isSubmitting is true until
+    // this resolves) and resets the flag afterwards, so an extra guard here is
+    // redundant — and because it runs *inside* handleSubmit, `isSubmitting` is
+    // already true on entry, which silently swallowed every real submit.
     setSubmitError(null);
 
     try {

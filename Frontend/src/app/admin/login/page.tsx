@@ -139,9 +139,9 @@ export default function AdminLoginPage() {
           </form>
 
           <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-            Fixture mode accepts the demo staff email{" "}
-            <span className="font-semibold">jordan.reed@example.com</span> with
-            any 12–128 character password. This is not production authentication.
+            Demo mode accepts the seeded staff account{" "}
+            <span className="font-semibold">staff@yourmate.test</span>. This is
+            not production authentication.
           </p>
         </div>
       </div>
