@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { signIn } from "@/features/auth/slice";
+import type { LoginInput } from "@/features/auth/types";
 import { toApiProblem } from "@/lib/api/async-state";
 import { useAppDispatch } from "@/store/hooks";
 
@@ -38,7 +39,7 @@ export default function AdminLoginPage() {
     setError("");
 
     try {
-      const user = await dispatch(signIn(values)).unwrap();
+      const user = await dispatch(signIn(values as LoginInput)).unwrap();
 
       if (user.role !== "STAFF") {
         setError("This account does not have staff access.");

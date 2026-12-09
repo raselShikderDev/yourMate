@@ -85,7 +85,8 @@ export function fixtureCheckout(input: CheckoutInput, key: string): CheckoutResp
   const cart = fixtureReadCart();
   const user = fixtureCurrentUser();
   const entryKey = JSON.stringify([user ? ["customer", user.id] : ["guest", cart.id], key]);
-  const requestFingerprint = fingerprint(parsed.data);
+  const validated = parsed.data as CheckoutInput;
+  const requestFingerprint = fingerprint(validated);
   const prior = completed.get(entryKey);
 
   if (prior) {
@@ -146,7 +147,7 @@ export function fixtureCheckout(input: CheckoutInput, key: string): CheckoutResp
   orders.set(orderNumber, {
     userId: user?.id ?? null,
     customerEmail: user?.email ?? null,
-    input: parsed.data,
+    input: validated,
     summary,
   });
   completed.set(entryKey, { fingerprint: requestFingerprint, summary });
