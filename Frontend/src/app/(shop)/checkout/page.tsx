@@ -29,10 +29,11 @@ export default function CheckoutPage() {
     const input: CheckoutInput = { email: value("email"), address: { fullName: value("fullName"), line1: value("line1"), city: value("city"), state: value("state"), postalCode: value("postalCode"), country: value("country").toUpperCase() }, shippingMethod: value("shippingMethod") === "express" ? "express" : "standard", ...(couponValue ? { couponCode: couponValue } : {}) };
     const parsed = checkoutSchema.safeParse(input);
     if (!parsed.success) { setProblem(parsed.error.issues[0]?.message ?? "Please check your details."); return; }
-    const fingerprint = JSON.stringify(parsed.data);
+    const validated = parsed.data as CheckoutInput;
+    const fingerprint = JSON.stringify(validated);
     if (!attempt.current || attempt.current.fingerprint !== fingerprint) attempt.current = { fingerprint, key: crypto.randomUUID() };
     setProblem(""); setSubmitting(true);
-    try { await dispatch(submitCheckout(parsed.data, attempt.current.key)).unwrap(); }
+    try { await dispatch(submitCheckout(validated, attempt.current.key)).unwrap(); }
     catch (error) { setProblem(typeof error === "object" && error !== null && "detail" in error && typeof error.detail === "string" ? error.detail : "Couldn’t place the demo order. Please try again."); }
     finally { setSubmitting(false); }
   }

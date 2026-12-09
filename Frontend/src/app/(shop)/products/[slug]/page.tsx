@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
 import { EmptyState, actionClass, outlineActionClass } from "@/components/shared/empty-state";
+import { Spinner } from "@/components/shared/spinner";
 import { ProductArt } from "@/components/storefront/product-art";
 import { ProductReviews } from "@/components/storefront/product-reviews";
 import { getProduct } from "@/features/catalog/api";
@@ -44,8 +45,8 @@ export default function ProductPage() {
         <div className="overflow-hidden rounded-3xl bg-accent"><ProductArt subject={`${product.name} ${product.category.name}`} className="aspect-4/3 w-full" /></div>
         <div className="flex flex-col items-start gap-4"><p className="text-sm font-semibold text-accent-foreground">{product.brand.name} · {product.category.name}</p><h1 className="font-display text-4xl tracking-tight">{product.name}</h1><p className="text-xl font-semibold">{variant ? formatMoney(variant.priceCents) : "Price unavailable"}</p><p className="leading-relaxed text-muted-foreground">{product.description}</p>
           {variant && <><label className="flex w-full max-w-xs flex-col gap-2 text-sm font-semibold">Variant<select className="min-h-11 rounded-xl border border-border bg-card px-3 text-card-foreground" value={variant.id} onChange={(event) => { setSelectedId(event.target.value); setMessage(""); }} >{product.variants.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><p className="text-sm text-muted-foreground">{variant.available > 0 ? `${variant.available} available` : "Out of stock"}</p></>}
-          <button className={actionClass} onClick={() => void add()} disabled={!variant || variant.available <= 0 || adding}>{adding ? "Adding…" : "Add to cart"}</button>
-          {message && <div role="status" className="flex flex-wrap items-center gap-3 text-sm"><span>{message}</span><Link href="/cart" className={outlineActionClass}>View cart</Link></div>}{problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
+          <button className={actionClass} onClick={() => void add()} disabled={!variant || variant.available <= 0 || adding}>{adding ? (<><Spinner size={16} /> Adding…</>) : "Add to cart"}</button>
+          {message && <div role="status" className="flex animate-fade-in-up flex-wrap items-center gap-3 text-sm"><span>{message}</span><Link href="/cart" className={outlineActionClass}>View cart</Link></div>}{problem && <p role="alert" className="animate-fade-in-up text-sm text-destructive">{problem}</p>}
         </div>
       </div>}
       {product && <div className="mx-auto max-w-3xl"><ProductReviews slug={product.slug} /></div>}

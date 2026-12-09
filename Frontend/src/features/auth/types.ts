@@ -1,5 +1,8 @@
 export type Role = "CUSTOMER" | "STAFF";
 
+/** Which sign-in page credentials are submitted from. */
+export type LoginPortal = "customer" | "staff";
+
 export type PublicUser = {
   id: string;
   email: string;
@@ -11,9 +14,12 @@ export type PublicUser = {
 export type LoginInput = {
   email: string;
   password: string;
+  portal: LoginPortal;
 };
 
-export type RegisterInput = LoginInput & {
+export type RegisterInput = {
+  email: string;
+  password: string;
   firstName: string;
   lastName: string;
 };

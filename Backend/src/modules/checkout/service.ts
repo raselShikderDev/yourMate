@@ -9,6 +9,7 @@ import {
   ValidationError,
 } from "../../lib/errors.js";
 import { hashOpaqueToken, isOpaqueToken } from "../../lib/ids.js";
+import { mailer, trySend } from "../../lib/email/mailer.js";
 import { paymentProvider } from "../../lib/payments/provider.js";
 import { prisma } from "../../lib/prisma.js";
 import { computeTaxCents } from "./tax.js";
@@ -82,7 +83,7 @@ export async function placeOrder(
   const keyIdentity = { scope: owner.scope, key };
   const requestHash = hashCanonicalJson(input);
 
-  return prisma.$transaction(async (tx) => {
+  const result: CheckoutResult = await prisma.$transaction(async (tx) => {
     const inserted = await checkout.claimKey(tx, keyIdentity, requestHash, randomUUID());
 
     if (!inserted) {
@@ -248,6 +249,47 @@ export async function placeOrder(
     maxWait: 5_000,
     timeout: 10_000,
   });
+
+  // A new (non-replayed) order sends a confirmation. The send is best-effort
+  // and happens after the transaction commits, so a mail failure never rolls
+  // back the order or breaks checkout.
+  if (!result.replayed) {
+    const recipient = result.body.items.length >= 0
+      ? await recipientForOrder(result.body.id, identity)
+      : null;
+    if (recipient) {
+      await trySend(() => mailer.sendOrderConfirmation({
+        to: recipient,
+        orderNumber: result.body.orderNumber,
+        totalCents: result.body.totalCents,
+        items: result.body.items.map(({ productName, quantity, totalCents }) => ({
+          productName, quantity, totalCents,
+        })),
+      }));
+    }
+  }
+
+  return result;
+}
+
+/** Resolve the email to send an order confirmation to (customer or guest). */
+async function recipientForOrder(
+  orderId: string,
+  identity: CartIdentity,
+): Promise<string | null> {
+  if (identity.customerId) {
+    const user = await prisma.user.findUnique({
+      where: { id: identity.customerId },
+      select: { email: true },
+    });
+    return user?.email ?? null;
+  }
+  // Guest: the order snapshot carries the guest email.
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: { guestEmail: true },
+  });
+  return order?.guestEmail ?? null;
 }
 
 async function assertCustomer(tx: Prisma.TransactionClient, id: string): Promise<void> {

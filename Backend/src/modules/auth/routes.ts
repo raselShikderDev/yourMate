@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { Role } from "@prisma/client";
 import type { CookieOptions } from "express";
 import { Router } from "express";
@@ -7,17 +8,25 @@ import { requireCsrf } from "../../middleware/csrf.js";
 import { limitLogin } from "../../middleware/rate-limit.js";
 import { validate } from "../../middleware/validate.js";
 import {
+  disableMfa,
+  enableMfa,
   getProfile,
   login,
   logout,
   refresh,
   register,
+  setupMfa,
+  verifyMfaLogin,
   type IssuedSession,
 } from "./service.js";
 import {
   loginSchema,
+  mfaDisableSchema,
+  mfaVerifyCodeSchema,
+  mfaVerifySchema,
   registerSchema,
   type LoginInput,
+  type MfaVerifyInput,
   type RegisterInput,
 } from "./schemas.js";
 
@@ -77,6 +86,23 @@ function clearCookies(res: import("express").Response): void {
   });
 }
 
+/**
+ * An MFA challenge deliberately issues no session (no access/refresh token).
+ * It still must hand the client a fresh CSRF token, though: logout (and any
+ * prior expiry) has already cleared the old one, and POST /auth/mfa/verify is
+ * CSRF-protected (double-submit). Without this the challenge deadlocks — the
+ * client can never present the token the verify endpoint requires.
+ */
+function setChallengeCookies(
+  res: Parameters<typeof setCookies>[0],
+): void {
+  res.cookie("csrf_token", randomBytes(32).toString("base64url"), {
+    ...commonCookieOptions,
+    path: "/",
+    maxAge: 5 * 60 * 1000,
+  });
+}
+
 authRoutes.post("/register", validate(registerSchema), async (_req, res) => {
   const input = res.locals.validated.body as RegisterInput;
   const session = await register(input);
@@ -88,16 +114,24 @@ authRoutes.post("/login", limitLogin, validate(loginSchema), async (req, res) =>
   const input = res.locals.validated.body as LoginInput;
   const guestToken: unknown = req.cookies?.cart_token;
 
-  const session = await login(
+  const result = await login(
     input,
     typeof guestToken === "string" ? guestToken : undefined,
   );
 
-  setCookies(res, session);
+  // An MFA-enabled account gets a short-lived challenge instead of a session;
+  // it completes sign-in at /auth/mfa/verify. The challenge must still issue a
+  // CSRF cookie so the verify POST can satisfy requireCsrf.
+  if (result.status === "mfa_required") {
+    setChallengeCookies(res);
+    return res.status(200).json({ mfaRequired: true, challengeToken: result.challengeToken });
+  }
+
+  setCookies(res, result.session);
 
   // Matching cookie attributes are important when expiring the guest token.
   // Staff login leaves the guest cart untouched.
-  if (session.user.role === Role.CUSTOMER) {
+  if (result.session.user.role === Role.CUSTOMER) {
     res.clearCookie("cart_token", {
       ...commonCookieOptions,
       httpOnly: true,
@@ -105,7 +139,7 @@ authRoutes.post("/login", limitLogin, validate(loginSchema), async (req, res) =>
     });
   }
 
-  res.status(200).json({ user: session.user });
+  return res.status(200).json({ user: result.session.user });
 });
 
 authRoutes.post("/refresh", requireCsrf, async (req, res) => {
@@ -120,6 +154,48 @@ authRoutes.post("/logout", requireCsrf, async (req, res) => {
   await logout(typeof token === "string" ? token : undefined);
   clearCookies(res);
   res.status(204).end();
+});
+
+// MFA: complete a login challenged for a second factor.
+authRoutes.post("/mfa/verify", limitLogin, requireCsrf, validate(mfaVerifySchema), async (req, res) => {
+  const input = res.locals.validated.body as MfaVerifyInput;
+  const guestToken: unknown = req.cookies?.cart_token;
+  const session = await verifyMfaLogin(
+    input,
+    typeof guestToken === "string" ? guestToken : undefined,
+  );
+  setCookies(res, session);
+  if (session.user.role === Role.CUSTOMER) {
+    res.clearCookie("cart_token", {
+      ...commonCookieOptions,
+      httpOnly: true,
+      path: "/",
+    });
+  }
+  res.status(200).json({ user: session.user });
+});
+
+// MFA: generate a secret for the signed-in user (not yet active).
+authRoutes.post("/mfa/setup", requireAuth, requireCsrf, async (req, res) => {
+  const principal = res.locals.auth as { userId: string };
+  const { secret } = await setupMfa(principal.userId);
+  res.status(200).json({ secret });
+});
+
+// MFA: confirm a code to activate MFA, returning one-time recovery codes.
+authRoutes.post("/mfa/enable", requireAuth, requireCsrf, validate(mfaVerifyCodeSchema), async (req, res) => {
+  const principal = res.locals.auth as { userId: string };
+  const { code } = res.locals.validated.body as { code: string };
+  const result = await enableMfa(principal.userId, code);
+  res.status(200).json(result);
+});
+
+// MFA: turn MFA off (requires the current password).
+authRoutes.post("/mfa/disable", requireAuth, requireCsrf, validate(mfaDisableSchema), async (req, res) => {
+  const principal = res.locals.auth as { userId: string };
+  const { password } = res.locals.validated.body as { password: string };
+  await disableMfa(principal.userId, password);
+  res.status(200).json({ mfaEnabled: false });
 });
 
 authRoutes.get("/me", requireAuth, async (_req, res) => {

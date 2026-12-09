@@ -47,10 +47,11 @@ bun run dev
 yourCommerce/
 ├── Backend/          # Express API with Prisma ORM
 ├── Frontend/         # Next.js storefront
-├── docs/            # Documentation and build logs
+├── docs/            # Documentation (API reference)
+├── PROJECT.md       # Status, known limitations, and integration plan
 ├── .env.example     # Environment variables
 ├── compose.dev.yml  # Docker services
-└── memory.md        # Project memory
+└── CLAUDE.md        # AI assistant instructions
 ```
 
 ## Features
@@ -87,6 +88,5 @@ Alternatively, you can navigate to the `Backend` or `Frontend` directories and u
 
 ## Notes
 
-- Full architecture plan in `docs/YourMate-Architecture-and-Delivery Plan.md`
-- Generated code documentation in `docs/yourMate E-Commerce App.md`
-- Known limitations in `KNOWN_LIMITATIONS.md`
+- API reference in `docs/API.md`
+- Status, known limitations, and the frontend integration checklist in `PROJECT.md`

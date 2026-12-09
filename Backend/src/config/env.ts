@@ -22,6 +22,15 @@ const envSchema = z.object({
   STRIPE_SECRET_KEY: z.string().min(1).optional(),
   STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
   STRIPE_API_BASE: z.string().url().default("https://api.stripe.com/v1"),
+  // Transactional email. When SMTP_HOST and MAIL_FROM are set, order
+  // confirmations and status changes are sent via SMTP; otherwise they are
+  // logged to the console (no credentials required).
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(587),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASSWORD: z.string().min(1).optional(),
+  SMTP_SECURE: z.coerce.boolean().default(false),
+  MAIL_FROM: z.string().min(1).optional(),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
 }).superRefine((values, context) => {
   if (values.NODE_ENV === "test" ? !values.DATABASE_URL : !values.NEON_DATABASE_URL && !values.DATABASE_URL) {

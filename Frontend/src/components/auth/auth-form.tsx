@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { signIn, signUp } from "@/features/auth/slice";
 import { useAppDispatch } from "@/store/hooks";
+import { Spinner } from "@/components/shared/spinner";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
@@ -40,7 +41,7 @@ function errorDetail(value: unknown): string {
 const inputClass =
   "mt-1 block min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const buttonClass =
-  "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:-translate-y-px hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60";
+  "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:-translate-y-px hover:bg-primary-hover active:translate-y-0 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60";
 
 export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
   const dispatch = useAppDispatch();
@@ -61,7 +62,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
   });
 
   async function submit(values: FormValues) {
-    if (form.formState.isSubmitting) return;
+    // handleSubmit already serialises submissions (isSubmitting is true until
+    // this resolves) and resets the flag afterwards, so an extra guard here is
+    // redundant — and because it runs *inside* handleSubmit, `isSubmitting` is
+    // already true on entry, which silently swallowed every real submit.
     setSubmitError(null);
 
     try {
@@ -75,14 +79,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
         : await dispatch(signIn({
           email: values.email,
           password: values.password,
+          portal: mode === "staff" ? "staff" : "customer",
         })).unwrap();
 
       form.reset({ email: "", password: "", firstName: "", lastName: "" });
-
-      if (mode === "staff" && user.role !== "STAFF") {
-        setSubmitError("This account is not a staff account.");
-        return;
-      }
 
       if (user.role === "STAFF") {
         router.replace("/admin");
@@ -195,11 +195,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
 
             <button className={buttonClass} type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting
-                ? "Please wait…"
-                : registering
-                  ? "Create account"
-                  : "Sign in"}
-              {!form.formState.isSubmitting && <ArrowRight size={16} aria-hidden="true" />}
+                ? (<><Spinner size={16} /> Please wait…</>)
+                : (<>{registering ? "Create account" : "Sign in"} <ArrowRight size={16} aria-hidden="true" /></>)}
             </button>
           </form>
 

@@ -30,11 +30,11 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "git status --short"
+    "command": "git status --short --branch"
   },
   "project": {
     "name": "yourMate",
-    "description": "ShopMate e-commerce application",
+    "description": "yourMate e-commerce application",
     "repository": "https://github.com/raselShikderDev/yourMate.git",
     "allowFileOperations": true
   }

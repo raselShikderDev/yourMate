@@ -135,12 +135,14 @@ cd Backend
 bun test
 ```
 
-The integration suites require a separate PostgreSQL database and Redis instance.
-With Docker Compose available, `bun run test:integration:isolated` from `Backend`
-starts loopback-only temporary services on ports 55432 and 56379, applies the
-migrations, runs the suites serially, and removes the containers afterward.
-The test database and cache are disposable; do not point these tests at shared
-or production services. Ports must be free before running the command.
+Integration suites are in `Backend/tests/integration/` and require
+`TEST_DATABASE_URL` and `TEST_REDIS_URL` pointing at disposable services. The
+former `bun run test:integration:isolated` runner has been removed because it
+referenced a `compose.test.yml` that was never in the repo. To run the
+integration suites, provision your own temporary PostgreSQL and Redis on
+loopback ports and export those two variables before invoking
+`bunx vitest run tests/integration`. The test database and cache are disposable;
+do not point these tests at shared or production services.
 
 ### Frontend Tests
 ```bash
@@ -150,7 +152,7 @@ bun test
 
 ## Known Limitations
 
-See `docs/KNOWN_LIMITATIONS.md` for features not implemented:
+See `PROJECT.md` for features not implemented:
 - Real payments (simulated only)
 - Tax calculations
 - Coupons and discounts
@@ -163,12 +165,8 @@ See `docs/KNOWN_LIMITATIONS.md` for features not implemented:
 
 ## Integration Points
 
-The frontend service functions are marked with `// INTEGRATION POINT: replace body with apiClient call` comments. These should be replaced with actual API calls when integrating the frontend with the backend.
+The frontend service functions are marked with `// INTEGRATION POINT: replace body with apiClient call` comments. These should be replaced with actual API calls when integrating the frontend with the backend. The full ordered checklist of services to convert, plus the final integration checks, lives in `PROJECT.md`.
 
 ## API Documentation
 
 See `docs/API.md` for complete API endpoint documentation.
-
-## Memory
-
-See `memory.md` for project context and important decisions.

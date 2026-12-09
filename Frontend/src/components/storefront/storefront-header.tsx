@@ -3,12 +3,27 @@
 import { ShoppingBag, Store } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { useAppSelector } from "@/store/hooks";
 import { outlineActionClass } from "../shared/empty-state";
 
 export function StorefrontHeader() {
   const pathname = usePathname();
   const itemCount = useAppSelector((state) => state.cart.data?.itemCount);
+  const [bump, setBump] = useState(false);
+  const prevCount = useRef<number | undefined>(undefined);
+
+  // Bump the cart badge whenever the item count rises (something was added).
+  useEffect(() => {
+    if (itemCount !== undefined && prevCount.current !== undefined && itemCount > prevCount.current) {
+      setBump(true);
+      const timer = setTimeout(() => setBump(false), 400);
+      prevCount.current = itemCount;
+      return () => clearTimeout(timer);
+    }
+    prevCount.current = itemCount;
+  }, [itemCount]);
+
   return (
     <header className="border-b border-border bg-card text-card-foreground">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 sm:px-6">
@@ -35,7 +50,9 @@ export function StorefrontHeader() {
           </Link>
           <Link href="/cart" className={outlineActionClass} aria-current={pathname === "/cart" ? "page" : undefined}>
             <ShoppingBag size={16} aria-hidden="true" className="mr-1.5" />
-            Cart{itemCount !== undefined && itemCount > 0 ? ` (${itemCount})` : ""}
+            <span className={`inline-block ${bump ? "animate-bump" : ""}`}>
+              Cart{itemCount !== undefined && itemCount > 0 ? ` (${itemCount})` : ""}
+            </span>
           </Link>
         </nav>
       </div>

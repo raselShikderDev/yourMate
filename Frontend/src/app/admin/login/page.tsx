@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { signIn } from "@/features/auth/slice";
+import type { LoginInput } from "@/features/auth/types";
 import { toApiProblem } from "@/lib/api/async-state";
 import { useAppDispatch } from "@/store/hooks";
 
@@ -38,13 +39,7 @@ export default function AdminLoginPage() {
     setError("");
 
     try {
-      const user = await dispatch(signIn(values)).unwrap();
-
-      if (user.role !== "STAFF") {
-        setError("This account does not have staff access.");
-        return;
-      }
-
+      await dispatch(signIn({ ...values, portal: "staff" } as LoginInput)).unwrap();
       router.replace("/admin/orders");
     } catch (cause) {
       setError(toApiProblem(cause).detail);
@@ -138,9 +133,9 @@ export default function AdminLoginPage() {
           </form>
 
           <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-            Fixture mode accepts the demo staff email{" "}
-            <span className="font-semibold">jordan.reed@example.com</span> with
-            any 12–128 character password. This is not production authentication.
+            Demo mode accepts the seeded staff account{" "}
+            <span className="font-semibold">staff@yourmate.test</span>. This is
+            not production authentication.
           </p>
         </div>
       </div>

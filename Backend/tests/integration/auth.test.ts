@@ -28,6 +28,9 @@ function credentials() {
   };
 }
 
+const customerLogin = (input: ReturnType<typeof credentials>) =>
+  ({ email: input.email, password: input.password, portal: "customer" as const });
+
 function cookieHeader(headers: unknown): string[] {
   if (typeof headers === "string") return [headers];
   if (Array.isArray(headers) && headers.every((entry) => typeof entry === "string")) {
@@ -234,13 +237,50 @@ describe.sequential("yourMate cookie authentication", () => {
     const input = credentials();
     await api.post(`${auth}/register`).send(input).expect(201);
     await api.post(`${auth}/login`)
-      .send({ email: input.email, password: `${input.password}x` })
+      .send({ email: input.email, password: `${input.password}x`, portal: "customer" })
       .expect(401);
     const loggedIn = await api.post(`${auth}/login`)
-      .send({ email: input.email, password: input.password })
+      .send(customerLogin(input))
       .expect(200);
     expect(loggedIn.body.user.email).toBe(input.email.toLowerCase());
     expect(sessionCookies(loggedIn.headers["set-cookie"]).refresh).toMatch(/^[\w-]{43}$/);
+  });
+
+  it("rejects a customer using the admin page and a staff account using the customer page", async () => {
+    await clearLoginCounters();
+    const customer = credentials();
+    await api.post(`${auth}/register`).send(customer).expect(201);
+
+    // A customer submitting on the staff (admin) page is redirected with an error.
+    const staffPage = await api.post(`${auth}/login`)
+      .send({ email: customer.email, password: customer.password, portal: "staff" })
+      .expect(401);
+    expect(staffPage.body.detail).toMatch(/customer login page/i);
+
+    // Promote the account to staff, then confirm the customer page rejects it.
+    const staffEmail = `staff-${randomUUID()}@yourMate.test`;
+    emails.push(staffEmail.toLowerCase());
+    const staffPassword = randomBytes(24).toString("base64url");
+    const staffUser = await db!.user.create({
+      data: {
+        email: staffEmail.toLowerCase(),
+        passwordHash: await Bun.password.hash(staffPassword, { algorithm: "argon2id" }),
+        firstName: "Rae",
+        lastName: "Ito",
+        role: "STAFF",
+      },
+    });
+    void staffUser;
+
+    const customerPage = await api.post(`${auth}/login`)
+      .send({ email: staffEmail, password: staffPassword, portal: "customer" })
+      .expect(401);
+    expect(customerPage.body.detail).toMatch(/admin login page/i);
+
+    // The staff account succeeds on the staff page.
+    await api.post(`${auth}/login`)
+      .send({ email: staffEmail, password: staffPassword, portal: "staff" })
+      .expect(200);
   });
 
   it("rotates a refresh token and revokes its successor if the old token is replayed", async () => {
