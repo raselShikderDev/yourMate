@@ -39,13 +39,7 @@ export default function AdminLoginPage() {
     setError("");
 
     try {
-      const user = await dispatch(signIn(values as LoginInput)).unwrap();
-
-      if (user.role !== "STAFF") {
-        setError("This account does not have staff access.");
-        return;
-      }
-
+      await dispatch(signIn({ ...values, portal: "staff" } as LoginInput)).unwrap();
       router.replace("/admin/orders");
     } catch (cause) {
       setError(toApiProblem(cause).detail);

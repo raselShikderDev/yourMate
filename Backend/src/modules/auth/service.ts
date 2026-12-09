@@ -115,6 +115,26 @@ export type LoginResult =
   | { status: "authenticated"; session: IssuedSession }
   | { status: "mfa_required"; challengeToken: string };
 
+/**
+ * Which sign-in page the credentials were submitted from. The account role must
+ * match: staff cannot sign in on the storefront page and customers cannot sign
+ * in on the admin order-desk page.
+ */
+export type LoginPortal = "customer" | "staff";
+
+/** Message telling the caller they are on the wrong sign-in page. */
+function wrongPortalError(portal: LoginPortal): UnauthorizedError {
+  return new UnauthorizedError(
+    portal === "staff"
+      ? "This account is a customer account. Please sign in on the customer login page."
+      : "This account is a staff account. Please sign in on the admin login page.",
+  );
+}
+
+function portalMatches(portal: LoginPortal, role: Role): boolean {
+  return portal === "staff" ? role === Role.STAFF : role === Role.CUSTOMER;
+}
+
 /** Sign a short-lived, single-purpose MFA challenge token naming the user. */
 async function signMfaChallenge(userId: string): Promise<string> {
   return new SignJWT({ purpose: "mfa" })
@@ -157,6 +177,12 @@ export async function login(
     throw new UnauthorizedError("Invalid email or password");
   }
 
+  // Role/portal gate: staff cannot use the customer page, customers cannot use
+  // the admin page. Password was already correct so this is an explicit redirect.
+  if (!portalMatches(input.portal, user.role)) {
+    throw wrongPortalError(input.portal);
+  }
+
   if (user.mfaEnabled && user.totpSecret) {
     // Defer the guest-cart merge until the challenge is satisfied, so a
     // customer who abandons the MFA prompt is not silently logged in.
@@ -182,6 +208,12 @@ export async function verifyMfaLogin(
   const user = await findUserById(userId);
   if (!user || !user.mfaEnabled || !user.totpSecret) {
     throw new UnauthorizedError("Multi-factor authentication is not active for this account");
+  }
+
+  // Same role/portal gate as the initial login — the challenge token carries
+  // the user id but not the portal context, so we re-check it here.
+  if (!portalMatches(input.portal, user.role)) {
+    throw wrongPortalError(input.portal);
   }
 
   const totpValid = verifyTotp(user.totpSecret, input.code);

@@ -594,7 +594,7 @@ describe("guest and customer carts", () => {
     const response = await request(baseUrl)
       .post("/api/v1/auth/login")
       .set("Cookie", guest.cookies)
-      .send({ email: customer.email, password });
+      .send({ email: customer.email, password, portal: "customer" });
 
     expect(response.status).toBe(200);
     const signedIn = sessionFrom(response);

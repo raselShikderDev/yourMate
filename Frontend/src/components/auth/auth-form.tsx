@@ -79,14 +79,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
         : await dispatch(signIn({
           email: values.email,
           password: values.password,
+          portal: mode === "staff" ? "staff" : "customer",
         })).unwrap();
 
       form.reset({ email: "", password: "", firstName: "", lastName: "" });
-
-      if (mode === "staff" && user.role !== "STAFF") {
-        setSubmitError("This account is not a staff account.");
-        return;
-      }
 
       if (user.role === "STAFF") {
         router.replace("/admin");
