@@ -2,10 +2,10 @@ import { CircleAlert, PackageOpen } from "lucide-react";
 import type { ReactNode } from "react";
 
 export const actionClass =
-  "inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:-translate-y-px hover:bg-primary-hover active:translate-y-0 disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:-translate-y-px hover:bg-primary-hover active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60";
 
 export const outlineActionClass =
-  "inline-flex min-h-11 items-center justify-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-card-foreground transition hover:border-ring hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-card-foreground transition hover:-translate-y-px hover:border-ring hover:bg-accent hover:text-accent-foreground active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60";
 
 export function EmptyState({
   title,
