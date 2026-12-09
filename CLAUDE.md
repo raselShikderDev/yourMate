@@ -152,7 +152,7 @@ bun test
 
 ## Known Limitations
 
-See `docs/KNOWN_LIMITATIONS.md` for features not implemented:
+See `PROJECT.md` for features not implemented:
 - Real payments (simulated only)
 - Tax calculations
 - Coupons and discounts
@@ -165,12 +165,8 @@ See `docs/KNOWN_LIMITATIONS.md` for features not implemented:
 
 ## Integration Points
 
-The frontend service functions are marked with `// INTEGRATION POINT: replace body with apiClient call` comments. These should be replaced with actual API calls when integrating the frontend with the backend.
+The frontend service functions are marked with `// INTEGRATION POINT: replace body with apiClient call` comments. These should be replaced with actual API calls when integrating the frontend with the backend. The full ordered checklist of services to convert, plus the final integration checks, lives in `PROJECT.md`.
 
 ## API Documentation
 
 See `docs/API.md` for complete API endpoint documentation.
-
-## Memory
-
-See `memory.md` for project context and important decisions.
