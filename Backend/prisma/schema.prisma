@@ -463,3 +463,13 @@ model LiveEvent {
 
   @@map("live_events")
 }
+
+/// Editable store configuration. Stored as typed rows keyed by `key` so a
+/// deployment can tune money config (tax, shipping) without a redeploy.
+model StoreSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("store_settings")
+}

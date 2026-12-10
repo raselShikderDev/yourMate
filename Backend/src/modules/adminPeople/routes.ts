@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { Router } from "express";
 import type { AuthPrincipal } from "../../middleware/auth.js";
+import { limitAdminWrite } from "../../middleware/rate-limit.js";
 import { validate } from "../../middleware/validate.js";
 import {
   assignRoleSchema,
@@ -71,6 +72,7 @@ staffAdminRoutes.get(
 
 staffAdminRoutes.post(
   "/invite",
+  limitAdminWrite,
   validate(inviteStaffSchema),
   async (req, res) => {
     const input = res.locals.validated.body as import("./schemas.js").InviteStaffInput;
@@ -80,6 +82,7 @@ staffAdminRoutes.post(
 
 staffAdminRoutes.post(
   "/:id/role",
+  limitAdminWrite,
   validate(idParamsSchema, "params"),
   validate(assignRoleSchema),
   async (req, res) => {

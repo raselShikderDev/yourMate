@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ClipboardList, LogOut, MessageSquareText, Package, ScrollText, ShieldCheck, Tags, TicketPercent, Users } from "lucide-react";
+import { ArrowLeft, BarChart3, ClipboardList, LogOut, MessageSquareText, Package, ScrollText, Settings, ShieldCheck, Tags, TicketPercent, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ComponentType, type ReactNode } from "react";
@@ -23,6 +23,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/catalog", label: "Categories", icon: Tags, minRole: "ADMIN" },
   { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, minRole: "ADMIN" },
   { href: "/admin/customers", label: "Customers", icon: Users, minRole: "ADMIN" },
+  { href: "/admin/reports", label: "Reports", icon: BarChart3, minRole: "ADMIN" },
+  { href: "/admin/settings", label: "Settings", icon: Settings, minRole: "ADMIN" },
   { href: "/admin/audit-log", label: "Audit log", icon: ScrollText, minRole: "ADMIN" },
   { href: "/admin/team", label: "Team", icon: ShieldCheck, minRole: "SUPER_ADMIN" },
 ];

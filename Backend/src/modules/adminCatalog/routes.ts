@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { Router } from "express";
 import { z } from "zod";
 import type { AuthPrincipal } from "../../middleware/auth.js";
+import { limitAdminWrite } from "../../middleware/rate-limit.js";
 import { validate } from "../../middleware/validate.js";
 import {
   adjustInventorySchema,
@@ -203,6 +204,7 @@ adminCatalogRoutes.get(
 
 adminCatalogRoutes.post(
   "/inventory/adjust",
+  limitAdminWrite,
   validate(adjustInventorySchema),
   async (req, res) => {
     const input = res.locals.validated.body as import("./schemas.js").AdjustInventoryInput;

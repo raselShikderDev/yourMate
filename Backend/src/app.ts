@@ -11,6 +11,7 @@ import { errorHandler, notFound } from "./middleware/error-handler.js";
 import { requestId } from "./middleware/request-id.js";
 import { adminOrderRoutes } from "./modules/admin/routes.js";
 import { adminCatalogRoutes } from "./modules/adminCatalog/routes.js";
+import { adminReportingRoutes } from "./modules/adminReporting/routes.js";
 import { auditRoutes, customerAdminRoutes, staffAdminRoutes } from "./modules/adminPeople/routes.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { cartRoutes } from "./modules/cart/routes.js";
@@ -92,6 +93,8 @@ app.use("/api/v1/admin/coupons", couponRoutes);
 app.use("/api/v1/admin/catalog", adminCatalogRoutes);
 app.use("/api/v1/admin/customers", customerAdminRoutes);
 app.use("/api/v1/admin/audit-log", auditRoutes);
+// Sales report and store settings both live on this router ("/sales", "/settings").
+app.use("/api/v1/admin", adminReportingRoutes);
 app.use("/api/v1/store", reviewRoutes);
 
 app.use("/api/v1/account", requireAuth, requireCustomer, requireCsrf);
