@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ClipboardList, LogOut } from "lucide-react";
+import { ArrowLeft, ClipboardList, LogOut, MessageSquareText, Package, Tags, TicketPercent } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -14,6 +14,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { data: user, status } = useAppSelector((state) => state.auth);
   const isLogin = pathname === "/admin/login";
+  // ADMIN and SUPER_ADMIN see the money-config surface (coupons); STAFF does not.
+  const isAdmin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
 
   useEffect(() => {
     if (!isLogin && status === "idle") void dispatch(loadProfile());
@@ -80,7 +82,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <ArrowLeft size={17} aria-hidden="true" />
             yourMate
             <span className="rounded-full bg-accent px-2.5 py-1 text-xs text-accent-foreground">
-              Staff
+              {user.role === "SUPER_ADMIN" ? "Super Admin" : user.role === "ADMIN" ? "Admin" : "Staff"}
             </span>
           </Link>
 
@@ -93,6 +95,44 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               <ClipboardList size={16} aria-hidden="true" />
               Orders
             </Link>
+            <Link
+              href="/admin/tickets"
+              aria-current={pathname.startsWith("/admin/tickets") ? "page" : undefined}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
+            >
+              <MessageSquareText size={16} aria-hidden="true" />
+              Tickets
+            </Link>
+            {isAdmin && (
+              <Link
+                href="/admin/coupons"
+                aria-current={pathname.startsWith("/admin/coupons") ? "page" : undefined}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
+              >
+                <TicketPercent size={16} aria-hidden="true" />
+                Coupons
+              </Link>
+            )}
+            {isAdmin && (
+              <Link
+                href="/admin/products"
+                aria-current={pathname.startsWith("/admin/products") ? "page" : undefined}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
+              >
+                <Package size={16} aria-hidden="true" />
+                Products
+              </Link>
+            )}
+            {isAdmin && (
+              <Link
+                href="/admin/catalog"
+                aria-current={pathname.startsWith("/admin/catalog") ? "page" : undefined}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
+              >
+                <Tags size={16} aria-hidden="true" />
+                Categories
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => void handleSignOut()}

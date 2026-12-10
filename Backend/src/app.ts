@@ -10,6 +10,7 @@ import { requireCsrf } from "./middleware/csrf.js";
 import { errorHandler, notFound } from "./middleware/error-handler.js";
 import { requestId } from "./middleware/request-id.js";
 import { adminOrderRoutes } from "./modules/admin/routes.js";
+import { adminCatalogRoutes } from "./modules/adminCatalog/routes.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { cartRoutes } from "./modules/cart/routes.js";
 import { catalogRoutes } from "./modules/catalog/routes.js";
@@ -80,6 +81,7 @@ app.use("/api/v1/admin/staff/tickets", staffTicketRoutes);
 // ADMIN-tier back office. Gated at ADMIN+; the SUPER_ADMIN tier passes too.
 app.use("/api/v1/admin", requireAuth, requireAdmin, requireCsrf);
 app.use("/api/v1/admin/coupons", couponRoutes);
+app.use("/api/v1/admin/catalog", adminCatalogRoutes);
 app.use("/api/v1/store", reviewRoutes);
 
 app.use("/api/v1/account", requireAuth, requireCustomer, requireCsrf);
