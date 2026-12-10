@@ -75,11 +75,11 @@ app.use("/api/v1/store/live-events", (_req, res, next) => {
 // money config) leaking under it.
 app.use("/api/v1/admin/staff", requireAuth, requireStaff, requireCsrf);
 app.use("/api/v1/admin/staff/orders", adminOrderRoutes);
+app.use("/api/v1/admin/staff/tickets", staffTicketRoutes);
 
 // ADMIN-tier back office. Gated at ADMIN+; the SUPER_ADMIN tier passes too.
 app.use("/api/v1/admin", requireAuth, requireAdmin, requireCsrf);
 app.use("/api/v1/admin/coupons", couponRoutes);
-app.use("/api/v1/admin/tickets", staffTicketRoutes);
 app.use("/api/v1/store", reviewRoutes);
 
 app.use("/api/v1/account", requireAuth, requireCustomer, requireCsrf);

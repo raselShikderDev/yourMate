@@ -17,6 +17,7 @@ export type PublicUser = {
   firstName: string;
   lastName: string;
   role: Role;
+  mfaEnabled: boolean;
 };
 
 export type LoginInput = {
@@ -33,3 +34,13 @@ export type RegisterInput = {
 };
 
 export type AuthResponse = { user: PublicUser };
+
+/** Response from a login that requires an MFA challenge to be satisfied. */
+export type MfaChallengeResponse = { mfaRequired: true; challengeToken: string };
+
+/** Body to complete an MFA-challenged sign-in. */
+export type MfaVerifyInput = {
+  challengeToken: string;
+  code: string;
+  portal: LoginPortal;
+};

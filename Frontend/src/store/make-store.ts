@@ -1,15 +1,17 @@
 import { configureStore } from "@reduxjs/toolkit";
 import adminOrders from "../features/admin/slice";
+import adminTickets from "../features/adminTickets/slice";
 import auth from "../features/auth/slice";
 import cart from "../features/cart/slice";
 import catalog from "../features/catalog/slice";
 import checkout from "../features/checkout/slice";
+import coupons from "../features/coupons/slice";
 import liveEvents from "../features/live-events/slice";
 import orders from "../features/orders/slice";
 
 export function makeStore() {
   return configureStore({
-    reducer: { auth, catalog, cart, checkout, orders, adminOrders, liveEvents },
+    reducer: { auth, catalog, cart, checkout, orders, adminOrders, adminTickets, coupons, liveEvents },
     devTools: false,
   });
 }

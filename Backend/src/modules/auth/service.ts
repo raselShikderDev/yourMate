@@ -33,6 +33,7 @@ export type PublicUser = {
   firstName: string;
   lastName: string;
   role: Role;
+  mfaEnabled: boolean;
 };
 
 export type IssuedSession = {
@@ -49,6 +50,7 @@ export function publicUser(user: User): PublicUser {
     firstName: user.firstName,
     lastName: user.lastName,
     role: user.role,
+    mfaEnabled: user.mfaEnabled,
   };
 }
 
