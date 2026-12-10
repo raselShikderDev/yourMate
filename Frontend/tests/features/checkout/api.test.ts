@@ -41,7 +41,7 @@ describe("checkout api", () => {
 
     expect(send).toHaveBeenCalledWith(
       "/store/checkout",
-      { input: checkoutInputStub }, // body has NO idempotencyKey
+      checkoutInputStub, // sent flat: the backend validates req.body directly
       expect.objectContaining({ headers: { "Idempotency-Key": "test-key-123" } }),
     );
   });
