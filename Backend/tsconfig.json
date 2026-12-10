@@ -5,7 +5,7 @@
     "moduleResolution": "NodeNext",
     "outDir": "./dist",
     "rootDir": ".",
-    "types": ["bun-types", "node"]
+    "types": ["node", "bun"]
   },
   "include": ["src/**/*", "prisma/**/*", "tests/**/*"]
 }
