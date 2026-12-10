@@ -1,4 +1,12 @@
-export type Role = "CUSTOMER" | "STAFF";
+/** Ordered lowest -> highest tier; mirrors the backend Prisma `Role` enum. */
+export const ROLE_TIERS = ["CUSTOMER", "STAFF", "ADMIN", "SUPER_ADMIN"] as const;
+
+export type Role = (typeof ROLE_TIERS)[number];
+
+/** True when the role is a back-office tier (STAFF and above). */
+export function isBackOfficeRole(role: Role): boolean {
+  return role === "STAFF" || role === "ADMIN" || role === "SUPER_ADMIN";
+}
 
 /** Which sign-in page credentials are submitted from. */
 export type LoginPortal = "customer" | "staff";

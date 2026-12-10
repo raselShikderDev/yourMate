@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { signIn, signUp } from "@/features/auth/slice";
+import { isBackOfficeRole } from "@/features/auth/types";
 import { useAppDispatch } from "@/store/hooks";
 import { Spinner } from "@/components/shared/spinner";
 
@@ -84,7 +85,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
 
       form.reset({ email: "", password: "", firstName: "", lastName: "" });
 
-      if (user.role === "STAFF") {
+      if (isBackOfficeRole(user.role)) {
         router.replace("/admin");
       } else {
         router.replace(safeDestination(search.get("next"), "/account"));

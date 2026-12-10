@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { loadProfile, signOut } from "@/features/auth/slice";
+import { isBackOfficeRole } from "@/features/auth/types";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
@@ -23,7 +24,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
     if (!user) {
       router.replace("/admin/login");
-    } else if (user.role !== "STAFF") {
+    } else if (!isBackOfficeRole(user.role)) {
       router.replace("/account");
     }
   }, [isLogin, router, status, user]);
@@ -39,7 +40,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (isLogin) return <>{children}</>;
 
-  if (status !== "succeeded" || user?.role !== "STAFF") {
+  if (status !== "succeeded" || !user || !isBackOfficeRole(user.role)) {
     return (
       <main className="grid min-h-dvh place-items-center bg-background px-4 text-foreground">
         {status === "failed" ? (

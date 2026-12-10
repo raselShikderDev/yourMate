@@ -5,7 +5,7 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { checkDatabaseConnection } from "./lib/prisma.js";
 import { checkRedisConnection } from "./lib/redis.js";
-import { requireAuth, requireCustomer, requireStaff } from "./middleware/auth.js";
+import { requireAdmin, requireAuth, requireCustomer, requireStaff } from "./middleware/auth.js";
 import { requireCsrf } from "./middleware/csrf.js";
 import { errorHandler, notFound } from "./middleware/error-handler.js";
 import { requestId } from "./middleware/request-id.js";
@@ -67,8 +67,17 @@ app.use("/api/v1/store/live-events", (_req, res, next) => {
   next();
 }, liveEventRoutes);
 
-app.use("/api/v1/admin", requireAuth, requireStaff, requireCsrf);
-app.use("/api/v1/admin/orders", adminOrderRoutes);
+// STAFF-tier order desk. Registered BEFORE the ADMIN-gated /admin mount below:
+// Express matches middleware in registration order, so "/admin" would otherwise
+// capture "/admin/staff/*" and reject a STAFF user at the ADMIN gate. Keeping
+// this on its own prefix gives a seasonal support hire the order desk and
+// support queue without any ADMIN-only surface (coupons, catalog, people,
+// money config) leaking under it.
+app.use("/api/v1/admin/staff", requireAuth, requireStaff, requireCsrf);
+app.use("/api/v1/admin/staff/orders", adminOrderRoutes);
+
+// ADMIN-tier back office. Gated at ADMIN+; the SUPER_ADMIN tier passes too.
+app.use("/api/v1/admin", requireAuth, requireAdmin, requireCsrf);
 app.use("/api/v1/admin/coupons", couponRoutes);
 app.use("/api/v1/admin/tickets", staffTicketRoutes);
 app.use("/api/v1/store", reviewRoutes);

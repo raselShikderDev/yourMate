@@ -126,13 +126,15 @@ export type LoginPortal = "customer" | "staff";
 function wrongPortalError(portal: LoginPortal): UnauthorizedError {
   return new UnauthorizedError(
     portal === "staff"
-      ? "This account is a customer account. Please sign in on the customer login page."
-      : "This account is a staff account. Please sign in on the admin login page.",
+      ? "This is a customer account. Please sign in on the customer login page."
+      : "This is a back-office account. Please sign in on the admin login page.",
   );
 }
 
 function portalMatches(portal: LoginPortal, role: Role): boolean {
-  return portal === "staff" ? role === Role.STAFF : role === Role.CUSTOMER;
+  // The staff portal serves every back-office tier: STAFF, ADMIN and
+  // SUPER_ADMIN all sign in on the admin order-desk page.
+  return portal === "staff" ? role !== Role.CUSTOMER : role === Role.CUSTOMER;
 }
 
 /** Sign a short-lived, single-purpose MFA challenge token naming the user. */

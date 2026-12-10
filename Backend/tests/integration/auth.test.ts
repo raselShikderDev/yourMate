@@ -306,10 +306,10 @@ describe.sequential("yourMate cookie authentication", () => {
   });
 
   it("requires authentication for admin routes and rejects a customer before route dispatch", async () => {
-    await api.get("/api/v1/admin/orders").expect(401);
+    await api.get("/api/v1/admin/staff/orders").expect(401);
     const response = await api.post(`${auth}/register`).send(credentials()).expect(201);
     const session = sessionCookies(response.headers["set-cookie"]);
-    await api.get("/api/v1/admin/orders")
+    await api.get("/api/v1/admin/staff/orders")
       .set("Cookie", `access_token=${session.access}`)
       .expect("Content-Type", /application\/problem\+json/)
       .expect(403);
