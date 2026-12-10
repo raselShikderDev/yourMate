@@ -126,6 +126,9 @@ model User {
   totpSecret       String?              @map("totp_secret")
   mfaEnabled       Boolean              @default(false) @map("mfa_enabled")
   recoveryCodes    String[]             @map("recovery_codes")
+  // When true the account cannot sign in or refresh; existing sessions are
+  // revoked on suspension. Used to deactivate a customer or back-office user.
+  suspended        Boolean              @default(false)
   createdAt        DateTime             @default(now()) @map("created_at")
   updatedAt        DateTime             @updatedAt @map("updated_at")
 

@@ -5,12 +5,13 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { checkDatabaseConnection } from "./lib/prisma.js";
 import { checkRedisConnection } from "./lib/redis.js";
-import { requireAdmin, requireAuth, requireCustomer, requireStaff } from "./middleware/auth.js";
+import { requireAdmin, requireAuth, requireCustomer, requireStaff, requireSuperAdmin } from "./middleware/auth.js";
 import { requireCsrf } from "./middleware/csrf.js";
 import { errorHandler, notFound } from "./middleware/error-handler.js";
 import { requestId } from "./middleware/request-id.js";
 import { adminOrderRoutes } from "./modules/admin/routes.js";
 import { adminCatalogRoutes } from "./modules/adminCatalog/routes.js";
+import { auditRoutes, customerAdminRoutes, staffAdminRoutes } from "./modules/adminPeople/routes.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { cartRoutes } from "./modules/cart/routes.js";
 import { catalogRoutes } from "./modules/catalog/routes.js";
@@ -78,10 +79,19 @@ app.use("/api/v1/admin/staff", requireAuth, requireStaff, requireCsrf);
 app.use("/api/v1/admin/staff/orders", adminOrderRoutes);
 app.use("/api/v1/admin/staff/tickets", staffTicketRoutes);
 
+// SUPER_ADMIN-only: back-office user management and role assignment. Registered
+// BEFORE the ADMIN-gated /admin mount so the higher-tier gate wins the match.
+// The prefix deliberately avoids starting with "/admin/staff": that STAFF-gated
+// mount would prefix-match "/admin/staff-*" and reject a Super Admin first.
+app.use("/api/v1/admin/team", requireAuth, requireSuperAdmin, requireCsrf);
+app.use("/api/v1/admin/team/users", staffAdminRoutes);
+
 // ADMIN-tier back office. Gated at ADMIN+; the SUPER_ADMIN tier passes too.
 app.use("/api/v1/admin", requireAuth, requireAdmin, requireCsrf);
 app.use("/api/v1/admin/coupons", couponRoutes);
 app.use("/api/v1/admin/catalog", adminCatalogRoutes);
+app.use("/api/v1/admin/customers", customerAdminRoutes);
+app.use("/api/v1/admin/audit-log", auditRoutes);
 app.use("/api/v1/store", reviewRoutes);
 
 app.use("/api/v1/account", requireAuth, requireCustomer, requireCsrf);

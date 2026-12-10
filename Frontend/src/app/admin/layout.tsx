@@ -1,12 +1,43 @@
 "use client";
 
-import { ArrowLeft, ClipboardList, LogOut, MessageSquareText, Package, Tags, TicketPercent } from "lucide-react";
+import { ArrowLeft, ClipboardList, LogOut, MessageSquareText, Package, ScrollText, ShieldCheck, Tags, TicketPercent, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type ComponentType, type ReactNode } from "react";
 import { loadProfile, signOut } from "@/features/auth/slice";
-import { isBackOfficeRole } from "@/features/auth/types";
+import { isBackOfficeRole, type Role } from "@/features/auth/types";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+
+type NavItem = {
+  href: string;
+  label: string;
+  icon: ComponentType<{ size?: number; "aria-hidden"?: boolean | "true" | "false" }>;
+  /** Minimum tier that can see this link; omitted means every back-office role. */
+  minRole?: Exclude<Role, "CUSTOMER">;
+};
+
+const NAV_ITEMS: NavItem[] = [
+  { href: "/admin/orders", label: "Orders", icon: ClipboardList },
+  { href: "/admin/tickets", label: "Tickets", icon: MessageSquareText },
+  { href: "/admin/products", label: "Products", icon: Package, minRole: "ADMIN" },
+  { href: "/admin/catalog", label: "Categories", icon: Tags, minRole: "ADMIN" },
+  { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, minRole: "ADMIN" },
+  { href: "/admin/customers", label: "Customers", icon: Users, minRole: "ADMIN" },
+  { href: "/admin/audit-log", label: "Audit log", icon: ScrollText, minRole: "ADMIN" },
+  { href: "/admin/team", label: "Team", icon: ShieldCheck, minRole: "SUPER_ADMIN" },
+];
+
+const ROLE_RANK: Record<Role, number> = {
+  CUSTOMER: 0,
+  STAFF: 1,
+  ADMIN: 2,
+  SUPER_ADMIN: 3,
+};
+
+function roleMeets(role: Role, minRole?: Exclude<Role, "CUSTOMER">): boolean {
+  if (!minRole) return true;
+  return ROLE_RANK[role] >= ROLE_RANK[minRole];
+}
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();
@@ -14,8 +45,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { data: user, status } = useAppSelector((state) => state.auth);
   const isLogin = pathname === "/admin/login";
-  // ADMIN and SUPER_ADMIN see the money-config surface (coupons); STAFF does not.
-  const isAdmin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
 
   useEffect(() => {
     if (!isLogin && status === "idle") void dispatch(loadProfile());
@@ -87,52 +116,20 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </Link>
 
           <nav aria-label="Staff navigation" className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/admin/orders"
-              aria-current={pathname.startsWith("/admin/orders") ? "page" : undefined}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
-            >
-              <ClipboardList size={16} aria-hidden="true" />
-              Orders
-            </Link>
-            <Link
-              href="/admin/tickets"
-              aria-current={pathname.startsWith("/admin/tickets") ? "page" : undefined}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
-            >
-              <MessageSquareText size={16} aria-hidden="true" />
-              Tickets
-            </Link>
-            {isAdmin && (
-              <Link
-                href="/admin/coupons"
-                aria-current={pathname.startsWith("/admin/coupons") ? "page" : undefined}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
-              >
-                <TicketPercent size={16} aria-hidden="true" />
-                Coupons
-              </Link>
-            )}
-            {isAdmin && (
-              <Link
-                href="/admin/products"
-                aria-current={pathname.startsWith("/admin/products") ? "page" : undefined}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
-              >
-                <Package size={16} aria-hidden="true" />
-                Products
-              </Link>
-            )}
-            {isAdmin && (
-              <Link
-                href="/admin/catalog"
-                aria-current={pathname.startsWith("/admin/catalog") ? "page" : undefined}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
-              >
-                <Tags size={16} aria-hidden="true" />
-                Categories
-              </Link>
-            )}
+            {NAV_ITEMS.filter((item) => roleMeets(user.role, item.minRole)).map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={pathname.startsWith(item.href) ? "page" : undefined}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {item.label}
+                </Link>
+              );
+            })}
             <button
               type="button"
               onClick={() => void handleSignOut()}

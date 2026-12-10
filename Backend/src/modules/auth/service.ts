@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Role, type User } from "@prisma/client";
 import { SignJWT, jwtVerify } from "jose";
 import { env } from "../../config/env.js";
-import { ConflictError, UnauthorizedError } from "../../lib/errors.js";
+import { ConflictError, ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import {
   generateRecoveryCodes,
@@ -179,6 +179,11 @@ export async function login(
 
   if (!user || !(await Bun.password.verify(input.password, user.passwordHash))) {
     throw new UnauthorizedError("Invalid email or password");
+  }
+
+  // A suspended account cannot sign in at all.
+  if (user.suspended) {
+    throw new ForbiddenError("This account has been deactivated");
   }
 
   // Role/portal gate: staff cannot use the customer page, customers cannot use
