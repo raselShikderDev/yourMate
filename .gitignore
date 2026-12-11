@@ -53,3 +53,5 @@ coverage/
 *.lcov
 
 # Prisma migrations are source files and must be committed.
+.vercel
+.env*
