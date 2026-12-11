@@ -56,7 +56,7 @@ describe("admin api", () => {
     const result = await listStaffOrders({ status: "pending", page: 1 });
 
     expect(send).toHaveBeenCalledWith(
-      "/admin/orders",
+      "/admin/staff/orders",
       expect.objectContaining({ params: { status: "pending", page: 1 } }),
     );
     expect(result).toEqual(staffPageStub);
@@ -67,7 +67,7 @@ describe("admin api", () => {
 
     const result = await getStaffOrder("SM-100245");
 
-    expect(send).toHaveBeenCalledWith("/admin/orders/SM-100245");
+    expect(send).toHaveBeenCalledWith("/admin/staff/orders/SM-100245");
     expect(result).toEqual(staffDetailStub);
   });
 
@@ -76,7 +76,7 @@ describe("admin api", () => {
 
     const result = await transitionStaffOrder("SM-1", { to: "confirmed", reason: "ok" });
 
-    expect(send).toHaveBeenCalledWith("/admin/orders/SM-1/transition", { to: "confirmed", reason: "ok" });
+    expect(send).toHaveBeenCalledWith("/admin/staff/orders/SM-1/transition", { to: "confirmed", reason: "ok" });
     expect(result).toEqual(staffDetailStub);
   });
 });

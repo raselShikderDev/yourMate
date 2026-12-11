@@ -1,10 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { beforeEach } from "vitest";
 
+// jsdom does not implement <dialog>.showModal/close; stub them to toggle the
+// `open` property so testing-library's role="dialog" query can find the element.
 beforeEach(() => {
   const dialogProto = HTMLDialogElement.prototype as any;
-  if (!dialogProto.showModal) dialogProto.showModal = () => {};
-  if (!dialogProto.close) dialogProto.close = () => {};
+  if (!dialogProto.showModal) dialogProto.showModal = function () { this.open = true; };
+  if (!dialogProto.close) dialogProto.close = function () { this.open = false; };
 });
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
