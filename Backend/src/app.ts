@@ -57,6 +57,11 @@ app.get("/api/v1/readyz", async (_req, res) => {
   });
 });
 
+// Landing route for the API-only backend: confirms the deployment is reachable
+// when someone opens the root URL in a browser.
+app.get("/", (_req, res) => {
+  res.send("Welcome to YourMate - Rasel Shikder");
+});
 app.use("/api/v1/auth", (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
