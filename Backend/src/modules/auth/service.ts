@@ -3,6 +3,7 @@ import { Role, type User } from "@prisma/client";
 import { SignJWT, jwtVerify } from "jose";
 import { env } from "../../config/env.js";
 import { ConflictError, ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
+import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import {
   generateRecoveryCodes,
@@ -92,7 +93,7 @@ async function issueSession(user: User): Promise<IssuedSession> {
 }
 
 export async function register(input: RegisterInput): Promise<IssuedSession> {
-  const passwordHash = await Bun.password.hash(input.password, {
+  const passwordHash = await hashPassword(input.password, {
     algorithm: "argon2id",
   });
 
@@ -177,7 +178,7 @@ export async function login(
 ): Promise<LoginResult> {
   const user = await findUserByEmail(input.email);
 
-  if (!user || !(await Bun.password.verify(input.password, user.passwordHash))) {
+  if (!user || !(await verifyPassword(user.passwordHash, input.password))) {
     throw new UnauthorizedError("Invalid email or password");
   }
 
@@ -361,7 +362,7 @@ export async function enableMfa(
 export async function disableMfa(userId: string, password: string): Promise<void> {
   const user = await findUserById(userId);
   if (!user) throw new UnauthorizedError("Account no longer exists");
-  if (!(await Bun.password.verify(password, user.passwordHash))) {
+  if (!(await verifyPassword(user.passwordHash, password))) {
     throw new UnauthorizedError("Invalid email or password");
   }
   await prisma.user.update({

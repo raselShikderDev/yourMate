@@ -7,5 +7,5 @@
     "rootDir": ".",
     "types": ["node", "bun"]
   },
-  "include": ["src/**/*", "prisma/**/*", "tests/**/*"]
+  "include": ["src/**/*", "api/**/*", "prisma/**/*", "tests/**/*"]
 }

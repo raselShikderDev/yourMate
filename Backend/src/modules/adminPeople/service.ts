@@ -5,6 +5,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../../lib/errors.js";
+import { hashPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import type {
   AssignRoleInput,
@@ -178,7 +179,7 @@ export async function inviteStaff(
   const existing = await prisma.user.findUnique({ where: { email: input.email } });
   if (existing) throw new ConflictError("An account with this email already exists");
 
-  const passwordHash = await Bun.password.hash(input.password, { algorithm: "argon2id" });
+  const passwordHash = await hashPassword(input.password, { algorithm: "argon2id" });
 
   const user = await prisma.user.create({
     data: {

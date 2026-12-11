@@ -19,6 +19,7 @@
     "@neon/config": "^1.14.18",
     "@neon/env": "^2.1.21",
     "@neon/realtime": "^0.2.3",
+    "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "^7",
     "@prisma/client": "^7",
     "cookie-parser": "^1.4.7",
