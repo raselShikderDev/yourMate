@@ -623,7 +623,7 @@ describe("guest and customer carts", () => {
     await request(baseUrl)
       .post("/api/v1/auth/login")
       .set("Cookie", guest.cookies)
-      .send({ email: customer.email, password })
+      .send({ email: customer.email, password, portal: "customer" })
       .expect(200);
 
     const unchanged = await request(baseUrl)

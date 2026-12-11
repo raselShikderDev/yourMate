@@ -8,6 +8,7 @@ import { PrismaClient } from "@prisma/client";
 import { Redis } from "ioredis";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { hashPassword } from "../../src/lib/password.js";
 
 const auth = "/api/v1/auth";
 const emails: string[] = [];
@@ -203,6 +204,7 @@ describe.sequential("yourMate cookie authentication", () => {
       firstName: input.firstName,
       lastName: input.lastName,
       role: "CUSTOMER",
+      mfaEnabled: false,
     });
     expect(response.body).toEqual({ user: response.body.user });
     const access = lines.find((line) => line.startsWith("access_token="));
@@ -264,7 +266,7 @@ describe.sequential("yourMate cookie authentication", () => {
     const staffUser = await db!.user.create({
       data: {
         email: staffEmail.toLowerCase(),
-        passwordHash: await Bun.password.hash(staffPassword, { algorithm: "argon2id" }),
+        passwordHash: await hashPassword(staffPassword, { algorithm: "argon2id" }),
         firstName: "Rae",
         lastName: "Ito",
         role: "STAFF",
@@ -342,7 +344,7 @@ describe.sequential("demo login", () => {
     return db!.user.create({
       data: {
         email,
-        passwordHash: await Bun.password.hash(randomBytes(24).toString("base64url"), {
+        passwordHash: await hashPassword(randomBytes(24).toString("base64url"), {
           algorithm: "argon2id",
         }),
         firstName: "Demo",
