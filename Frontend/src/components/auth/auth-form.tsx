@@ -7,7 +7,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { signIn, signUp } from "@/features/auth/slice";
+import { signIn, signUp, verifyMfa } from "@/features/auth/slice";
+import { isBackOfficeRole, type LoginPortal, type Role } from "@/features/auth/types";
 import { useAppDispatch } from "@/store/hooks";
 import { Spinner } from "@/components/shared/spinner";
 
@@ -49,7 +50,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
   const search = useSearchParams();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  // When set, the password succeeded and the account awaits a second factor.
+  const [challenge, setChallenge] = useState<{ token: string; portal: LoginPortal } | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
   const registering = mode === "register";
+  const portal: LoginPortal = mode === "staff" ? "staff" : "customer";
 
   const form = useForm<FormValues>({
     resolver: zodResolver(registering ? registerSchema : loginSchema),
@@ -61,6 +66,27 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
     },
   });
 
+  function destinationFor(user: { role: Role }): string {
+    if (isBackOfficeRole(user.role)) return "/admin";
+    return safeDestination(search.get("next"), "/account");
+  }
+
+  async function finishMfa(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!challenge || !mfaCode.trim()) return;
+    setSubmitError(null);
+    try {
+      const result = await dispatch(
+        verifyMfa({ challengeToken: challenge.token, code: mfaCode.trim(), portal: challenge.portal }),
+      ).unwrap();
+      setChallenge(null);
+      setMfaCode("");
+      if (result.user) router.replace(destinationFor(result.user));
+    } catch (error) {
+      setSubmitError(errorDetail(error));
+    }
+  }
+
   async function submit(values: FormValues) {
     // handleSubmit already serialises submissions (isSubmitting is true until
     // this resolves) and resets the flag afterwards, so an extra guard here is
@@ -69,25 +95,30 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
     setSubmitError(null);
 
     try {
-      const user = registering
-        ? await dispatch(signUp({
+      if (registering) {
+        const result = await dispatch(signUp({
           email: values.email,
           password: values.password,
           firstName: values.firstName,
           lastName: values.lastName,
-        })).unwrap()
-        : await dispatch(signIn({
-          email: values.email,
-          password: values.password,
-          portal: mode === "staff" ? "staff" : "customer",
         })).unwrap();
+        form.reset({ email: "", password: "", firstName: "", lastName: "" });
+        if (result.user) router.replace(destinationFor(result.user));
+        return;
+      }
+
+      const result = await dispatch(signIn({
+        email: values.email,
+        password: values.password,
+        portal,
+      })).unwrap();
 
       form.reset({ email: "", password: "", firstName: "", lastName: "" });
 
-      if (user.role === "STAFF") {
-        router.replace("/admin");
-      } else {
-        router.replace(safeDestination(search.get("next"), "/account"));
+      if (result.mfaRequired && result.challengeToken) {
+        setChallenge({ token: result.challengeToken, portal });
+      } else if (result.user) {
+        router.replace(destinationFor(result.user));
       }
     } catch (error) {
       setSubmitError(errorDetail(error));
@@ -118,6 +149,32 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
           <h1 className="font-display text-3xl tracking-tight sm:text-4xl">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{description}</p>
 
+          {challenge ? (
+            <form className="mt-7 space-y-4" onSubmit={finishMfa} noValidate>
+              <p className="text-sm text-muted-foreground">
+                Enter the 6-digit code from your authenticator app, or a recovery code.
+              </p>
+              <label className="block text-sm font-semibold">
+                Authentication code
+                <input
+                  className={inputClass}
+                  autoComplete="one-time-code"
+                  autoFocus
+                  value={mfaCode}
+                  onChange={(event) => setMfaCode(event.target.value)}
+                  aria-invalid={!!submitError}
+                />
+              </label>
+              {submitError && (
+                <p role="alert" className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">
+                  {submitError}
+                </p>
+              )}
+              <button className={buttonClass} type="submit" disabled={mfaCode.trim().length === 0}>
+                Verify code <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            </form>
+          ) : (
           <form className="mt-7 space-y-4" onSubmit={form.handleSubmit(submit)} noValidate>
             {registering && (
               <div className="grid gap-4 sm:grid-cols-2">
@@ -199,8 +256,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
                 : (<>{registering ? "Create account" : "Sign in"} <ArrowRight size={16} aria-hidden="true" /></>)}
             </button>
           </form>
+          )}
 
-          {mode !== "staff" && (
+          {mode !== "staff" && !challenge && (
             <p className="mt-6 text-center text-sm text-muted-foreground">
               {registering ? "Already have an account? " : "New to yourMate? "}
               <Link

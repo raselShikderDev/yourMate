@@ -6,6 +6,6 @@ export async function placeOrder(
   idempotencyKey: string,
 ): Promise<CheckoutResponse> {
   return apiClient
-    .post("/store/checkout", { input }, { headers: { "Idempotency-Key": idempotencyKey } })
+    .post("/store/checkout", input, { headers: { "Idempotency-Key": idempotencyKey } })
     .then((res) => res.data);
 }

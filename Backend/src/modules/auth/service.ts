@@ -2,7 +2,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Role, type User } from "@prisma/client";
 import { SignJWT, jwtVerify } from "jose";
 import { env } from "../../config/env.js";
-import { ConflictError, UnauthorizedError } from "../../lib/errors.js";
+import { ConflictError, ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
+import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import {
   generateRecoveryCodes,
@@ -33,6 +34,7 @@ export type PublicUser = {
   firstName: string;
   lastName: string;
   role: Role;
+  mfaEnabled: boolean;
 };
 
 export type IssuedSession = {
@@ -49,6 +51,7 @@ export function publicUser(user: User): PublicUser {
     firstName: user.firstName,
     lastName: user.lastName,
     role: user.role,
+    mfaEnabled: user.mfaEnabled,
   };
 }
 
@@ -90,7 +93,7 @@ async function issueSession(user: User): Promise<IssuedSession> {
 }
 
 export async function register(input: RegisterInput): Promise<IssuedSession> {
-  const passwordHash = await Bun.password.hash(input.password, {
+  const passwordHash = await hashPassword(input.password, {
     algorithm: "argon2id",
   });
 
@@ -126,13 +129,15 @@ export type LoginPortal = "customer" | "staff";
 function wrongPortalError(portal: LoginPortal): UnauthorizedError {
   return new UnauthorizedError(
     portal === "staff"
-      ? "This account is a customer account. Please sign in on the customer login page."
-      : "This account is a staff account. Please sign in on the admin login page.",
+      ? "This is a customer account. Please sign in on the customer login page."
+      : "This is a back-office account. Please sign in on the admin login page.",
   );
 }
 
 function portalMatches(portal: LoginPortal, role: Role): boolean {
-  return portal === "staff" ? role === Role.STAFF : role === Role.CUSTOMER;
+  // The staff portal serves every back-office tier: STAFF, ADMIN and
+  // SUPER_ADMIN all sign in on the admin order-desk page.
+  return portal === "staff" ? role !== Role.CUSTOMER : role === Role.CUSTOMER;
 }
 
 /** Sign a short-lived, single-purpose MFA challenge token naming the user. */
@@ -173,8 +178,13 @@ export async function login(
 ): Promise<LoginResult> {
   const user = await findUserByEmail(input.email);
 
-  if (!user || !(await Bun.password.verify(input.password, user.passwordHash))) {
+  if (!user || !(await verifyPassword(user.passwordHash, input.password))) {
     throw new UnauthorizedError("Invalid email or password");
+  }
+
+  // A suspended account cannot sign in at all.
+  if (user.suspended) {
+    throw new ForbiddenError("This account has been deactivated");
   }
 
   // Role/portal gate: staff cannot use the customer page, customers cannot use
@@ -352,7 +362,7 @@ export async function enableMfa(
 export async function disableMfa(userId: string, password: string): Promise<void> {
   const user = await findUserById(userId);
   if (!user) throw new UnauthorizedError("Account no longer exists");
-  if (!(await Bun.password.verify(password, user.passwordHash))) {
+  if (!(await verifyPassword(user.passwordHash, password))) {
     throw new UnauthorizedError("Invalid email or password");
   }
   await prisma.user.update({

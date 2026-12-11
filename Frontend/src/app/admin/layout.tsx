@@ -1,11 +1,45 @@
 "use client";
 
-import { ArrowLeft, ClipboardList, LogOut } from "lucide-react";
+import { ArrowLeft, BarChart3, ClipboardList, LogOut, MessageSquareText, Package, ScrollText, Settings, ShieldCheck, Tags, TicketPercent, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type ComponentType, type ReactNode } from "react";
 import { loadProfile, signOut } from "@/features/auth/slice";
+import { isBackOfficeRole, type Role } from "@/features/auth/types";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+
+type NavItem = {
+  href: string;
+  label: string;
+  icon: ComponentType<{ size?: number; "aria-hidden"?: boolean | "true" | "false" }>;
+  /** Minimum tier that can see this link; omitted means every back-office role. */
+  minRole?: Exclude<Role, "CUSTOMER">;
+};
+
+const NAV_ITEMS: NavItem[] = [
+  { href: "/admin/orders", label: "Orders", icon: ClipboardList },
+  { href: "/admin/tickets", label: "Tickets", icon: MessageSquareText },
+  { href: "/admin/products", label: "Products", icon: Package, minRole: "ADMIN" },
+  { href: "/admin/catalog", label: "Categories", icon: Tags, minRole: "ADMIN" },
+  { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, minRole: "ADMIN" },
+  { href: "/admin/customers", label: "Customers", icon: Users, minRole: "ADMIN" },
+  { href: "/admin/reports", label: "Reports", icon: BarChart3, minRole: "ADMIN" },
+  { href: "/admin/settings", label: "Settings", icon: Settings, minRole: "ADMIN" },
+  { href: "/admin/audit-log", label: "Audit log", icon: ScrollText, minRole: "ADMIN" },
+  { href: "/admin/team", label: "Team", icon: ShieldCheck, minRole: "SUPER_ADMIN" },
+];
+
+const ROLE_RANK: Record<Role, number> = {
+  CUSTOMER: 0,
+  STAFF: 1,
+  ADMIN: 2,
+  SUPER_ADMIN: 3,
+};
+
+function roleMeets(role: Role, minRole?: Exclude<Role, "CUSTOMER">): boolean {
+  if (!minRole) return true;
+  return ROLE_RANK[role] >= ROLE_RANK[minRole];
+}
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();
@@ -23,7 +57,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
     if (!user) {
       router.replace("/admin/login");
-    } else if (user.role !== "STAFF") {
+    } else if (!isBackOfficeRole(user.role)) {
       router.replace("/account");
     }
   }, [isLogin, router, status, user]);
@@ -39,7 +73,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (isLogin) return <>{children}</>;
 
-  if (status !== "succeeded" || user?.role !== "STAFF") {
+  if (status !== "succeeded" || !user || !isBackOfficeRole(user.role)) {
     return (
       <main className="grid min-h-dvh place-items-center bg-background px-4 text-foreground">
         {status === "failed" ? (
@@ -79,19 +113,25 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <ArrowLeft size={17} aria-hidden="true" />
             yourMate
             <span className="rounded-full bg-accent px-2.5 py-1 text-xs text-accent-foreground">
-              Staff
+              {user.role === "SUPER_ADMIN" ? "Super Admin" : user.role === "ADMIN" ? "Admin" : "Staff"}
             </span>
           </Link>
 
           <nav aria-label="Staff navigation" className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/admin/orders"
-              aria-current={pathname.startsWith("/admin/orders") ? "page" : undefined}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
-            >
-              <ClipboardList size={16} aria-hidden="true" />
-              Orders
-            </Link>
+            {NAV_ITEMS.filter((item) => roleMeets(user.role, item.minRole)).map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={pathname.startsWith(item.href) ? "page" : undefined}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-accent hover:text-accent-foreground"
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {item.label}
+                </Link>
+              );
+            })}
             <button
               type="button"
               onClick={() => void handleSignOut()}

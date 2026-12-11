@@ -337,11 +337,11 @@ describe("customer and staff orders against PostgreSQL", () => {
     const customer = await authCookie(f.owner.id, Role.CUSTOMER);
     const staff = await authCookie(f.staff.id, Role.STAFF);
 
-    await http.get("/api/v1/admin/orders").expect(401);
-    await http.get("/api/v1/admin/orders").set("Cookie", customer).expect(403);
+    await http.get("/api/v1/admin/staff/orders").expect(401);
+    await http.get("/api/v1/admin/staff/orders").set("Cookie", customer).expect(403);
     await http.get("/api/v1/account/orders").set("Cookie", staff).expect(403);
 
-    const list = await http.get("/api/v1/admin/orders")
+    const list = await http.get("/api/v1/admin/staff/orders")
       .query({ status: "pending", q: f.owner.email.toUpperCase() })
       .set("Cookie", staff)
       .expect(200);
@@ -352,14 +352,14 @@ describe("customer and staff orders against PostgreSQL", () => {
       items: [{ orderNumber: f.pending.orderNumber, status: "pending" }],
     });
 
-    await http.get(`/api/v1/admin/orders/${f.pending.orderNumber}`)
+    await http.get(`/api/v1/admin/staff/orders/${f.pending.orderNumber}`)
       .set("Cookie", staff).expect(200);
   });
 
   it("rejects missing CSRF and illegal transitions without changing inventory, history, or audit", async () => {
     const { db, http, f } = context();
     const staff = await authCookie(f.staff.id, Role.STAFF);
-    const url = `/api/v1/admin/orders/${f.pending.orderNumber}/transition`;
+    const url = `/api/v1/admin/staff/orders/${f.pending.orderNumber}/transition`;
     const action = { to: "shipped", reason: "Integration check" };
     const before = await inventory(db, f);
 
@@ -386,7 +386,7 @@ describe("customer and staff orders against PostgreSQL", () => {
   it("commits the original reservation once when two processing requests race", async () => {
     const { db, http, f } = context();
     const staff = await authCookie(f.staff.id, Role.STAFF);
-    const url = `/api/v1/admin/orders/${f.toProcess.orderNumber}/transition`;
+    const url = `/api/v1/admin/staff/orders/${f.toProcess.orderNumber}/transition`;
     const before = await inventory(db, f);
     const process = () => http.post(url).set("Cookie", staff)
       .set("X-CSRF-Token", csrfToken)

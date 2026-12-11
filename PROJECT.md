@@ -1,154 +1,112 @@
-# ShopMate — Status, Limitations & Integration Plan
+# yourMate — Status, Limitations & Remaining Work
 
-This file combines the project's known limitations and the active
-frontend-to-backend integration checklist. It is the single source of truth
-for what is deliberately out of scope and what work remains.
+This file is the single source of truth for what this build does, what is
+deliberately out of scope, and what work remains before deployment.
 
-## Known limitations
+## Status
 
-ShopMate is a single-retailer development build. Do not treat fixture-mode
-behavior or a successful local build as production readiness.
+yourMate is a single-retailer development build. The frontend talks to the
+backend over a same-origin `/api/v1` proxy — the fixture system described by
+earlier revisions of this file has been fully removed. Do not treat a
+successful local build as production readiness.
 
 ### Deliberately out of scope
 
-- ChatterMate AI.
-- Real payments or payment-provider webhooks.
-- Tax calculation.
-- Coupons and promotions.
-- Returns and refunds workflows.
-- Product reviews.
-- Support tickets.
-- Real email delivery.
-- Multi-factor authentication.
-- Multi-tenancy.
-- Real carrier rates, labels, or tracking.
+These are genuinely absent and not planned for this build:
 
-Checkout uses a simulated payment record. An order marked paid does **not**
-mean money was collected. Cancelling an order releases applicable reserved
-inventory but does not issue a refund or update the simulated payment record.
+- ChatterMate AI. There is no chat, assistant, or LLM integration anywhere in
+  the stack.
+- Multi-tenancy. The schema has no tenant model and no tenant-scoped data.
+- Real carrier rates, labels, or tracking. Shipping costs are two fixed
+  development values (`standard` $5.00, `express` $15.00), not live carrier
+  quotes, and no labels or tracking are generated.
 
-### Frontend fixture mode
+### Partially implemented
 
-- Frontend service functions use in-memory fixtures and a simulated delay.
-  They do **not** call the backend. Data resets on a page reload.
-- Fixture sign-in is not password authentication: a recognized demo email
-  accepts any 12–128 character password. Do not use fixture mode as an
-  access-control boundary.
-- The demo customer is `maya.chen@example.com`; the demo staff member is
-  `jordan.reed@example.com`.
-- Fixture inventory does not reproduce PostgreSQL row locks or per-warehouse
-  allocation. Backend integration tests, not the UI demo, must verify
-  checkout races.
-- The standalone root `app/page.tsx` preview is separate from
-  `Frontend/src/app`. It is not the complete ShopMate application.
+- **Multi-factor authentication (TOTP).** The backend is complete — enrollment,
+  challenge, and verification routes are mounted, and login enforces
+  `mfa_required` for accounts that have enrolled. There is **no frontend UI**:
+  MFA cannot currently be enrolled or completed from the storefront. Do not
+  rely on MFA as an access-control boundary until that UI exists.
+
+### Implemented (no longer "out of scope")
+
+Earlier revisions of this file listed the following as out of scope. They have
+since been built and wired end-to-end (mounted route + real service + frontend
+caller where applicable). Treat them as live features of this build, still
+subject to the demo-mode caveats below:
+
+- **Payments.** A real Stripe provider (PaymentIntent, refunds, and HMAC-verified
+  webhooks) is implemented behind `Backend/src/lib/payments/provider.ts`. It is
+  active only when `PAYMENT_PROVIDER=stripe` **and** `STRIPE_SECRET_KEY` is set;
+  the default is a `simulated` provider.
+- **Tax calculation.** Real basis-point math in `Backend/src/modules/checkout/tax.ts`,
+  applied during checkout.
+- **Coupons and promotions.** Admin coupon routes plus per-checkout validation,
+  row locking, and redemption.
+- **Returns and refunds.** A `refund()` path on the payment provider, triggered
+  by a staff order transition to `refunded`.
+- **Product reviews.** Public review routes plus a storefront reviews component.
+- **Support tickets.** Customer and staff ticket routes, with customer-facing
+  ticket UI.
+- **Real email delivery.** A nodemailer SMTP mailer used best-effort for order
+  confirmations. When `SMTP_HOST` and `MAIL_FROM` are unset it falls back to a
+  console logger rather than sending.
+
+Coupons and tickets have backend admin routes mounted (`/admin/coupons`,
+`/admin/tickets`) but **no admin frontend pages** yet; the admin panel currently
+covers only the order desk. Customer-facing ticket UI does exist.
+
+### Demo-mode caveats
+
+These apply regardless of which features are implemented:
+
+- The demo banner ("data resets on refresh, sign-in is simulated, no payments
+  are collected") is shown on every storefront page. Do not enter real personal
+  or payment information into this build.
+- With the default `simulated` provider, a checkout writes a real order row and
+  a simulated payment record. An order marked paid does **not** mean money was
+  collected. Cancelling an order releases reserved inventory but does not issue
+  a refund or update the simulated payment record.
+- The storefront does not persist cart/session state across reloads.
 - Product illustrations are decorative collection artwork, not product
   photographs.
+- Seeded demo accounts (see `Backend/prisma/seed.ts`) are
+  `customer@yourMate.test` and `staff@yourmate.test`. Sign-in in this build is
+  not production authentication.
 
 ---
 
-## Integration plan
+## Remaining work before deployment
 
-The frontend currently runs entirely on typed, in-memory fixtures.
-`Frontend/src/lib/api/client.ts` is configured for same-origin `/api/v1`,
-credentials, the CSRF header, normalized Problem Details, and one-at-a-time
-refresh. **Do not convert pages or Redux slices to direct Axios calls.**
-Change only the bodies of the service functions listed below, keeping their
-signatures and return types.
+The fixture-to-API conversion is complete. What remains is hardening and
+finishing:
 
-For a JSON response, return `response.data`. For `204` logout, await the
-request and return `void`. Preserve integer-cent prices and lowercase public
-order statuses.
-
-### Before converting services
-
-- [ ] Run backend schema validation, migrations, type-check, and relevant integration tests. Verify the stock CHECK constraint and order-number sequence in the test database.
-- [ ] Route browser requests for `/api/v1/*` to the backend on the **same origin** as Next.js. This needs a trusted proxy or an intentional Next.js rewrite; it is not configured by the current `next.config.ts`.
-- [ ] Confirm the backend cookie paths, `Secure` setting under HTTPS, CORS origin, and `X-CSRF-Token` behavior in the target environment.
-- [ ] Compare the actual nested `address` and `items` fields from `GET /account/orders/:orderNumber` and `GET /admin/orders/:orderNumber` with `Frontend/src/features/orders/types.ts`. The backend repository projection determines the exact nested shape.
-- [ ] Retain the `// INTEGRATION POINT: replace body with apiClient call` marker until each function is converted and tested.
-
-### Convert in this order
-
-#### 1. Public catalog — `Frontend/src/features/catalog/api.ts`
-
-- [ ] `listCategories()` → `GET /store/categories`
-- [ ] `listProducts(query)` → `GET /store/products` with query parameters
-- [ ] `getProduct(slug)` → `GET /store/products/:slug`
-
-Verify category filtering, case-insensitive search, pagination,
-inactive-product handling, and stock display.
-
-#### 2. Cart — `Frontend/src/features/cart/api.ts`
-
-- [ ] `getCart()` → `GET /store/cart`
-- [ ] `addCartItem(input)` → `POST /store/cart/items`
-- [ ] `updateCartItem(variantId, input)` → `PATCH /store/cart/items/:variantId`
-- [ ] `removeCartItem(variantId)` → `DELETE /store/cart/items/:variantId`
-
-For guests, call `getCart()` before the first mutation: the GET initializes
-the guest and readable CSRF cookies. The browser sends the HttpOnly cart
-cookie automatically. Verify the 1–10 quantity cap and stock conflicts.
-
-#### 3. Authentication — `Frontend/src/features/auth/api.ts`
-
-- [ ] `register(input)` → `POST /auth/register`
-- [ ] `login(input)` → `POST /auth/login`
-- [ ] `refresh()` → `POST /auth/refresh`
-- [ ] `logout()` → `POST /auth/logout`
-- [ ] `getMe()` → `GET /auth/me`
-
-The backend, not the frontend, merges a live guest cart at customer login.
-After switching login and registration, reload the cart so Redux reflects
-the server cart. Do not store access tokens, refresh tokens, CSRF tokens, or
-passwords in Redux or localStorage. Test missing CSRF, role restrictions,
-refresh rotation, and an expired access cookie.
-
-#### 4. Customer orders — `Frontend/src/features/orders/api.ts`
-
-- [ ] `listCustomerOrders(query)` → `GET /account/orders`
-- [ ] `getCustomerOrder(orderNumber)` → `GET /account/orders/:orderNumber`
-- [ ] `cancelCustomerOrder(orderNumber)` → `POST /account/orders/:orderNumber/cancel`
-
-Verify pagination, ownership returning `404` rather than `403`, redacted
-history reasons, and cancellation only from pending or confirmed. Refresh
-the list after a cancellation.
-
-#### 5. Staff orders — `Frontend/src/features/admin/api.ts`
-
-- [ ] `listStaffOrders(query)` → `GET /admin/orders`
-- [ ] `getStaffOrder(orderNumber)` → `GET /admin/orders/:orderNumber`
-- [ ] `transitionStaffOrder(orderNumber, input)` → `POST /admin/orders/:orderNumber/transition`
-
-Verify staff-only access, search and status filters, reason validation, and
-legal next states. Keep `Frontend/src/lib/order-state.ts` synchronized with
-`Backend/src/orders/order-state.ts`; the backend remains authoritative.
-
-#### 6. Checkout — `Frontend/src/features/checkout/api.ts`
-
-- [ ] `placeOrder(input, idempotencyKey)` → `POST /store/checkout` with `Idempotency-Key` header
-
-Convert checkout last so cart identity, CSRF, and auth already work. On an
-uncertain network result, retry with the **same key and unchanged body**.
-Changing the address or shipping method requires a new key. Never compute
-authoritative totals in the browser. Verify empty-cart `422`,
-conflicting-key `409`, stock-shortage `409`, and identical-response replay.
-
-### Final integration checks
-
-- [ ] Search `Frontend/src/features` for fixture imports; no converted service should call a fixture.
-- [ ] Search for direct `apiClient` usage outside `src/features/*/api.ts`; feature pages and slices should not issue HTTP requests.
-- [ ] Run frontend type-check, build, and tests after each conversion. Replace fixture expectations with API-aware tests rather than claiming the fixture suite proves network integration.
-- [ ] Run the backend auth, checkout race/idempotency, order ownership, and transition tests against an isolated migrated database.
-- [ ] Exercise guest checkout, customer checkout, guest-cart merge, order cancellation, staff transitions, and refresh in a browser with cookies enabled.
-- [ ] Audit accessibility in both light and dark modes, keyboard navigation, error messages, and 375px mobile layout.
-
----
-
-## Deployment work still required
-
-- Convert each service function listed above from fixtures to the configured Axios client.
-- Serve `/api/v1` on the same browser origin as Next.js, or configure a trusted reverse proxy. `Frontend/next.config.ts` does not currently define a backend rewrite.
-- Check actual order-detail JSON against frontend nested address and item types before switching order services.
-- Verify production cookie security, trusted proxy and HTTPS settings, CORS origin, secrets, database backup and recovery, migrations, observability, and rate-limit behavior in the deployment environment.
-- Run type-checks, builds, unit tests, integration tests, and browser accessibility checks locally.
-- Review and test the Prisma migration history against an isolated copy before deployment. Existing databases without migration history must be verified and baselined explicitly; see the README.
+- [ ] Build the missing admin UI for coupons and tickets (backend routes are
+      already mounted).
+- [ ] Build the frontend MFA UI so enrollment and challenge completion are
+      reachable; until then MFA is enforced only on the backend.
+- [ ] Review `Frontend/next.config.ts`. The `/api/v1/*` → `http://localhost:4000`
+      rewrite is a development convenience; production needs a trusted reverse
+      proxy or an intentional, reviewed rewrite so the browser never talks to a
+      hardcoded localhost backend.
+- [ ] Confirm the backend cookie paths, `Secure` flag under HTTPS, CORS origin,
+      and `X-CSRF-Token` behavior in the target environment.
+- [ ] Compare the actual nested `address` and `items` fields from
+      `GET /account/orders/:orderNumber` and `GET /admin/orders/:orderNumber`
+      against `Frontend/src/features/orders/types.ts`. The backend repository
+      projection determines the exact nested shape.
+- [ ] Decide which payment provider ships: set `PAYMENT_PROVIDER=stripe` and
+      configure `STRIPE_SECRET_KEY` for live payments, or leave the simulated
+      provider and state clearly that no money is collected.
+- [ ] Configure `SMTP_HOST` and `MAIL_FROM` for real order-confirmation email,
+      or accept the console fallback.
+- [ ] Verify production cookie security, CORS origin, secrets, database backup
+      and recovery, migrations, observability, and rate-limit behavior in the
+      deployment environment.
+- [ ] Run type-checks, builds, unit tests, integration tests, and browser
+      accessibility checks locally (both light and dark modes, keyboard
+      navigation, error states, and 375px mobile layout).
+- [ ] Review and test the Prisma migration history against an isolated copy
+      before deployment. Existing databases without migration history must be
+      verified and baselined explicitly; see the README.

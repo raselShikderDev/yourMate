@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/server.ts",
-    "build": "bun build src/server.ts --outdir dist --target bun",
+    "build": "bunx prisma generate && bun build src/server.ts --outdir dist --target bun",
     "start": "bun dist/server.js",
     "lint": "tsc --noEmit",
     "prisma:generate": "bunx prisma generate",
@@ -19,6 +19,7 @@
     "@neon/config": "^1.14.18",
     "@neon/env": "^2.1.21",
     "@neon/realtime": "^0.2.3",
+    "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "^7",
     "@prisma/client": "^7",
     "cookie-parser": "^1.4.7",
@@ -35,12 +36,12 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@types/bun": "^1.4.5",
     "@types/cookie-parser": "^1.4.8",
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/node": "^22.9.0",
     "@types/supertest": "^6.0.2",
-    "bun-types": "^1.1.38",
     "prisma": "^7",
     "supertest": "^7.0.0",
     "typescript": "^5.7.3",

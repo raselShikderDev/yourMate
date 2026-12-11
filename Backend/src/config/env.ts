@@ -14,6 +14,11 @@ const envSchema = z.object({
   CSRF_SECRET: z.string().min(32, "CSRF_SECRET must be at least 32 characters long"),
   SEED_CUSTOMER_PASSWORD: z.string().min(12, "SEED_CUSTOMER_PASSWORD must be at least 12 characters"),
   SEED_STAFF_PASSWORD: z.string().min(12, "SEED_STAFF_PASSWORD must be at least 12 characters"),
+  // The elevated back-office accounts are optional so the required-seed schema
+  // stays compatible with existing environments/tests that do not define them;
+  // the seed creates those accounts only when their passwords are provided.
+  SEED_ADMIN_PASSWORD: z.string().min(12, "SEED_ADMIN_PASSWORD must be at least 12 characters").optional(),
+  SEED_SUPER_ADMIN_PASSWORD: z.string().min(12, "SEED_SUPER_ADMIN_PASSWORD must be at least 12 characters").optional(),
   SIMULATED_PAYMENT_MODE: z.enum(["auto_paid", "auto_fail"]).default("auto_paid"),
   // Real payment gateway. When PAYMENT_PROVIDER is "stripe" and a secret key
   // is present, checkout charges through Stripe; otherwise the simulated

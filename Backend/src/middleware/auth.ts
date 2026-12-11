@@ -9,6 +9,24 @@ export type AuthPrincipal = {
   role: Role;
 };
 
+/** Roles, ordered lowest -> highest tier. */
+export const ROLE_TIERS: readonly Role[] = [
+  Role.CUSTOMER,
+  Role.STAFF,
+  Role.ADMIN,
+  Role.SUPER_ADMIN,
+];
+
+/**
+ * Every role the token-claim check will accept. Extended to include the
+ * back-office ADMIN and SUPER_ADMIN tiers.
+ */
+const KNOWN_ROLES: readonly Role[] = ROLE_TIERS;
+
+function isKnownRole(value: unknown): value is Role {
+  return typeof value === "string" && KNOWN_ROLES.includes(value as Role);
+}
+
 export const requireAuth: RequestHandler = async (req, res, next) => {
   const token: unknown = req.cookies?.access_token;
   if (typeof token !== "string") {
@@ -27,10 +45,7 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
       },
     );
 
-    if (
-      !payload.sub ||
-      (payload.role !== Role.CUSTOMER && payload.role !== Role.STAFF)
-    ) {
+    if (!payload.sub || !isKnownRole(payload.role)) {
       throw new Error("Invalid access token claims");
     }
 
@@ -44,6 +59,30 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   }
 };
 
+/**
+ * Gate a route to one of the allowed roles by tier (not just an exact match).
+ * Roles the caller lists explicitly are accepted, so a handler can express
+ * "STAFF and above" by naming every tier it serves.
+ */
+export function requireRole(...allowed: Role[]): RequestHandler {
+  if (allowed.length === 0) {
+    throw new Error("requireRole() needs at least one allowed role");
+  }
+
+  const allowedSet = new Set<Role>(allowed);
+
+  return (req, res, next) => {
+    const principal: AuthPrincipal | undefined = res.locals.auth;
+    if (!principal) {
+      next(new UnauthorizedError());
+    } else if (!allowedSet.has(principal.role)) {
+      next(new ForbiddenError("You do not have access to this resource"));
+    } else {
+      next();
+    }
+  };
+}
+
 export const requireCustomer: RequestHandler = (_req, res, next) => {
   const principal: AuthPrincipal | undefined = res.locals.auth;
   if (!principal) {
@@ -55,13 +94,18 @@ export const requireCustomer: RequestHandler = (_req, res, next) => {
   }
 };
 
-export const requireStaff: RequestHandler = (_req, res, next) => {
-  const principal: AuthPrincipal | undefined = res.locals.auth;
-  if (!principal) {
-    next(new UnauthorizedError());
-  } else if (principal.role !== Role.STAFF) {
-    next(new ForbiddenError("Staff access is required"));
-  } else {
-    next();
-  }
-};
+/** STAFF and above (the back-office tiers). */
+export const requireStaff: RequestHandler = requireRole(
+  Role.STAFF,
+  Role.ADMIN,
+  Role.SUPER_ADMIN,
+);
+
+/** ADMIN and above (catalog, people, money config, reporting, settings). */
+export const requireAdmin: RequestHandler = requireRole(
+  Role.ADMIN,
+  Role.SUPER_ADMIN,
+);
+
+/** SUPER_ADMIN only (role assignment, deletion/PII erase, security config). */
+export const requireSuperAdmin: RequestHandler = requireRole(Role.SUPER_ADMIN);

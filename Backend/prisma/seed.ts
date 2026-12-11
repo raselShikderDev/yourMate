@@ -98,6 +98,46 @@ async function main(): Promise<void> {
     },
   });
 
+  // Elevated back-office accounts. Seeded only when their passwords are
+  // provided; this keeps the seed runnable against environments that have not
+  // defined SEED_ADMIN_PASSWORD / SEED_SUPER_ADMIN_PASSWORD.
+  let adminCount = 0;
+  if (env.SEED_ADMIN_PASSWORD) {
+    const adminPasswordHash = await Bun.password.hash(env.SEED_ADMIN_PASSWORD, {
+      algorithm: "argon2id",
+    });
+    await prisma.user.upsert({
+      where: { email: "admin@yourMate.test" },
+      update: { passwordHash: adminPasswordHash, role: Role.ADMIN },
+      create: {
+        email: "admin@yourMate.test",
+        passwordHash: adminPasswordHash,
+        role: Role.ADMIN,
+        firstName: "Casey",
+        lastName: "Brooks",
+      },
+    });
+    adminCount += 1;
+  }
+
+  if (env.SEED_SUPER_ADMIN_PASSWORD) {
+    const superAdminPasswordHash = await Bun.password.hash(env.SEED_SUPER_ADMIN_PASSWORD, {
+      algorithm: "argon2id",
+    });
+    await prisma.user.upsert({
+      where: { email: "superadmin@yourMate.test" },
+      update: { passwordHash: superAdminPasswordHash, role: Role.SUPER_ADMIN },
+      create: {
+        email: "superadmin@yourMate.test",
+        passwordHash: superAdminPasswordHash,
+        role: Role.SUPER_ADMIN,
+        firstName: "Riley",
+        lastName: "Stone",
+      },
+    });
+    adminCount += 1;
+  }
+
   const categoryIds = new Map<string, string>();
   for (const category of categories) {
     const record = await prisma.category.upsert({
@@ -198,7 +238,7 @@ async function main(): Promise<void> {
   }
 
   console.info(
-    `Seeded ${categories.length} categories, ${brands.length} brands, ${products.length} products, 80 variants, 2 warehouses, and 2 users.`,
+    `Seeded ${categories.length} categories, ${brands.length} brands, ${products.length} products, 80 variants, 2 warehouses, and ${4 + adminCount} users.`,
   );
 }
 
