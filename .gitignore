@@ -27,6 +27,8 @@ Frontend/.env.example
 .env.example
 Backend/.env
 Frontend/.env.example
+**.env
+.env**
 
 # Logs
 logs/

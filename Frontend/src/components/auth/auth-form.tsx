@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Eye, EyeOff, LockKeyhole, ShoppingBag } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, ShoppingBag, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { signIn, signUp, verifyMfa } from "@/features/auth/slice";
 import { isBackOfficeRole, type LoginPortal, type Role } from "@/features/auth/types";
 import { useAppDispatch } from "@/store/hooks";
 import { Spinner } from "@/components/shared/spinner";
+import { DemoLoginModal } from "@/components/auth/demo-login-modal";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
@@ -50,6 +51,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
   const search = useSearchParams();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   // When set, the password succeeded and the account awaits a second factor.
   const [challenge, setChallenge] = useState<{ token: string; portal: LoginPortal } | null>(null);
   const [mfaCode, setMfaCode] = useState("");
@@ -255,6 +257,17 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
                 ? (<><Spinner size={16} /> Please wait…</>)
                 : (<>{registering ? "Create account" : "Sign in"} <ArrowRight size={16} aria-hidden="true" /></>)}
             </button>
+
+            {mode === "login" && (
+              <button
+                type="button"
+                onClick={() => setDemoOpen(true)}
+                className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border bg-background px-5 text-sm font-semibold text-foreground transition hover:bg-accent/5 active:scale-[0.98]"
+              >
+                <Sparkles size={16} aria-hidden="true" />
+                Try a demo account
+              </button>
+            )}
           </form>
           )}
 
@@ -270,6 +283,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
             </p>
           )}
         </div>
+
+        <DemoLoginModal open={demoOpen} onClose={() => setDemoOpen(false)} />
 
         <p className="mt-5 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground">
           <LockKeyhole size={14} aria-hidden="true" />

@@ -1,7 +1,7 @@
 import { createSlice, isAnyOf } from "@reduxjs/toolkit";
 import { beginRequest, createApiThunk, failRequest, finishRequest, requestState, toApiProblem } from "../../lib/api/async-state";
 import * as api from "./api";
-import type { AuthResponse, LoginInput, MfaVerifyInput, PublicUser, RegisterInput } from "./types";
+import type { AuthResponse, DemoRole, LoginInput, MfaVerifyInput, PublicUser, RegisterInput } from "./types";
 
 export const loadProfile = createApiThunk<PublicUser | null>("auth/loadProfile", async (_, { rejectWithValue }) => {
   try {
@@ -53,6 +53,14 @@ export function signUp(input: RegisterInput) {
   return authenticate(async (): Promise<AuthenticateResult> => ({
     mfaRequired: false,
     user: (await api.register(input)).user,
+  }));
+}
+
+/** One-click sign-in to a pre-seeded demo account for the given role. */
+export function signInDemo(role: DemoRole) {
+  return authenticate(async (): Promise<AuthenticateResult> => ({
+    mfaRequired: false,
+    user: (await api.demoLogin(role)).user,
   }));
 }
 

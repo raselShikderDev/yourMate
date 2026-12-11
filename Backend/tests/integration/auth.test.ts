@@ -330,3 +330,52 @@ describe.sequential("yourMate cookie authentication", () => {
     await refreshWith(session).expect(401);
   });
 });
+
+describe.sequential("demo login", () => {
+  // The demo accounts are seeded in the real database by email. The disposable
+  // test database is not seeded, so create them here with the same emails.
+  async function ensureDemoUser(role: "CUSTOMER" | "STAFF") {
+    const email = role === "CUSTOMER" ? "customer@yourMate.test" : "staff@yourMate.test";
+    emails.push(email);
+    const existing = await db!.user.findUnique({ where: { email } });
+    if (existing) return existing;
+    return db!.user.create({
+      data: {
+        email,
+        passwordHash: await Bun.password.hash(randomBytes(24).toString("base64url"), {
+          algorithm: "argon2id",
+        }),
+        firstName: "Demo",
+        lastName: role === "CUSTOMER" ? "Customer" : "Staff",
+        role,
+      },
+    });
+  }
+
+  it("signs in as the demo customer and sets an access_token cookie", async () => {
+    await clearLoginCounters();
+    await ensureDemoUser("CUSTOMER");
+    const response = await api.post(`${auth}/demo`)
+      .send({ role: "CUSTOMER" })
+      .expect(200);
+    expect(response.body.user.role).toBe("CUSTOMER");
+    const lines = cookieHeader(response.headers["set-cookie"]);
+    expect(lines.find((line) => line.startsWith("access_token="))).toBeDefined();
+  });
+
+  it("signs in as the demo staff", async () => {
+    await clearLoginCounters();
+    await ensureDemoUser("STAFF");
+    const response = await api.post(`${auth}/demo`)
+      .send({ role: "STAFF" })
+      .expect(200);
+    expect(response.body.user.role).toBe("STAFF");
+  });
+
+  it("rejects an unsupported role at the schema boundary", async () => {
+    await api.post(`${auth}/demo`)
+      .send({ role: "ADMIN" })
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(422);
+  });
+});

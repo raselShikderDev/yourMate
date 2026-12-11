@@ -8,6 +8,7 @@ import { requireCsrf } from "../../middleware/csrf.js";
 import { limitLogin } from "../../middleware/rate-limit.js";
 import { validate } from "../../middleware/validate.js";
 import {
+  demoLogin,
   disableMfa,
   enableMfa,
   getProfile,
@@ -20,11 +21,13 @@ import {
   type IssuedSession,
 } from "./service.js";
 import {
+  demoLoginSchema,
   loginSchema,
   mfaDisableSchema,
   mfaVerifyCodeSchema,
   mfaVerifySchema,
   registerSchema,
+  type DemoLoginInput,
   type LoginInput,
   type MfaVerifyInput,
   type RegisterInput,
@@ -140,6 +143,23 @@ authRoutes.post("/login", limitLogin, validate(loginSchema), async (req, res) =>
   }
 
   return res.status(200).json({ user: result.session.user });
+});
+
+// TODO: gate this behind a superadmin on/off toggle (always-on for now).
+// No requireCsrf here: a first-time visitor has no csrf_token cookie yet, so a
+// double-submit check would always fail. The endpoint only issues fresh cookies.
+authRoutes.post("/demo", limitLogin, validate(demoLoginSchema), async (_req, res) => {
+  const input = res.locals.validated.body as DemoLoginInput;
+  const session = await demoLogin(input.role);
+  setCookies(res, session);
+  if (session.user.role === Role.CUSTOMER) {
+    res.clearCookie("cart_token", {
+      ...commonCookieOptions,
+      httpOnly: true,
+      path: "/",
+    });
+  }
+  res.status(200).json({ user: session.user });
 });
 
 authRoutes.post("/refresh", requireCsrf, async (req, res) => {

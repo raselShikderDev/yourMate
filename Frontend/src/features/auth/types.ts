@@ -26,6 +26,9 @@ export type LoginInput = {
   portal: LoginPortal;
 };
 
+/** Role to assume for a one-click demo sign-in. */
+export type DemoRole = "CUSTOMER" | "STAFF";
+
 export type RegisterInput = {
   email: string;
   password: string;

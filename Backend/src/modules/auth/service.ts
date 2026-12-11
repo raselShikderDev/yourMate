@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Role, type User } from "@prisma/client";
 import { SignJWT, jwtVerify } from "jose";
 import { env } from "../../config/env.js";
-import { ConflictError, ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
 import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import {
@@ -23,7 +23,7 @@ import {
   revokeFamily,
   rotateRefreshSession,
 } from "./repository.js";
-import type { LoginInput, MfaVerifyInput, RegisterInput } from "./schemas.js";
+import type { DemoLoginInput, LoginInput, MfaVerifyInput, RegisterInput } from "./schemas.js";
 
 const refreshLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 const signingKey = new TextEncoder().encode(env.JWT_SECRET);
@@ -112,6 +112,20 @@ export async function register(input: RegisterInput): Promise<IssuedSession> {
     }
     throw error;
   }
+}
+
+/**
+ * Sign in as a shared demo account for the given role. Backs the "try it"
+ * buttons on the storefront login page. The demo accounts are seeded by email;
+ * they must be active and MFA-free so the button always yields a session.
+ */
+export async function demoLogin(role: DemoLoginInput["role"]): Promise<IssuedSession> {
+  const email = role === "CUSTOMER" ? "customer@yourMate.test" : "staff@yourMate.test";
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || user.suspended || user.mfaEnabled) {
+    throw new NotFoundError("Demo account not available");
+  }
+  return issueSession(user);
 }
 
 export type LoginResult =

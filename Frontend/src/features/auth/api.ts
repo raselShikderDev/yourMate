@@ -1,5 +1,5 @@
 import { apiClient } from "../../lib/api/client";
-import type { AuthResponse, LoginInput, MfaVerifyInput, PublicUser, RegisterInput } from "./types";
+import type { AuthResponse, DemoRole, LoginInput, MfaVerifyInput, PublicUser, RegisterInput } from "./types";
 
 export async function register(input: RegisterInput): Promise<AuthResponse> {
   return apiClient.post('/auth/register', input).then((res) => res.data);
@@ -24,6 +24,11 @@ export async function login(input: LoginInput): Promise<LoginResult> {
 /** Complete an MFA-challenged sign-in with a TOTP or recovery code. */
 export async function verifyMfa(input: MfaVerifyInput): Promise<AuthResponse> {
   return apiClient.post('/auth/mfa/verify', input).then((res) => res.data);
+}
+
+/** Sign in to a pre-seeded demo account for the given role (no password). */
+export async function demoLogin(role: DemoRole): Promise<AuthResponse> {
+  return apiClient.post('/auth/demo', { role }).then((res) => res.data);
 }
 
 export async function refresh(): Promise<AuthResponse> {

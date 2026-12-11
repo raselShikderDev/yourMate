@@ -34,6 +34,11 @@ export const mfaDisableSchema = z.object({
   password: z.string().min(1),
 }).strict();
 
+export const demoLoginSchema = z.object({
+  role: z.enum(["CUSTOMER", "STAFF"]),
+}).strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type MfaVerifyInput = z.infer<typeof mfaVerifySchema>;
+export type DemoLoginInput = z.infer<typeof demoLoginSchema>;
