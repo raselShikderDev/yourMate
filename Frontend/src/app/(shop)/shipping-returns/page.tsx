@@ -33,7 +33,7 @@ export default function ShippingPage() {
             </div>
           </dl>
           <p className="mt-3">
-            These are the rates the storefront uses. They are sample values, not a live carrier quote, and
+            These are the rates the storefront uses. They are flat rates, not a live carrier quote, and
             no tracking or label is generated.
           </p>
         </section>

@@ -38,7 +38,7 @@ describe("AuthForm demo login", () => {
       </Provider>,
     );
 
-    await user.click(screen.getByRole("button", { name: /try a demo account/i }));
+    await user.click(screen.getByRole("button", { name: /quick sign in/i }));
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toBeVisible();

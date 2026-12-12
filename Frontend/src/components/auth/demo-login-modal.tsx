@@ -12,7 +12,7 @@ function errorDetail(value: unknown): string {
   if (typeof value === "object" && value !== null && "detail" in value && typeof value.detail === "string") {
     return value.detail;
   }
-  return "We couldn’t start the sample sign-in. Please try again.";
+  return "We couldn’t start the quick sign-in. Please try again.";
 }
 
 const roleCards: { role: DemoRole; title: string; subtitle: string; Icon: typeof ShoppingBag }[] = [
@@ -81,16 +81,16 @@ export function DemoLoginModal({ open, onClose }: { open: boolean; onClose: () =
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="demo-login-title" className="font-display text-2xl tracking-tight">
-              Use a sample account
+              Quick sign in
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Explore yourMate with a sample account. No password needed.
+              Choose a role to continue. No password needed.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close demo login"
+            aria-label="Close quick sign in"
             className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-accent/5 hover:text-foreground"
           >
             <X size={18} aria-hidden="true" />

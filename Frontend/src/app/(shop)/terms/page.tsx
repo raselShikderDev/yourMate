@@ -19,7 +19,7 @@ export default function TermsPage() {
         <section aria-labelledby="accept-heading">
           <h2 id="accept-heading">Using this site</h2>
           <p>
-            yourMate is a storefront served with seeded sample data so the software can be reviewed and
+            yourMate is a storefront served with a curated catalog so the software can be reviewed and
             tested. By using it you agree to treat it as a storefront under review. You may browse, add items
             to a cart, and walk through checkout.
           </p>
@@ -37,9 +37,9 @@ export default function TermsPage() {
         <section aria-labelledby="accuracy-heading">
           <h2 id="accuracy-heading">Content and accuracy</h2>
           <p>
-            Product names, descriptions, prices, and reviews are sample content. Product illustrations are
-            decorative collection artwork, not photographs. Prices are shown in a sample currency and do not
-            constitute an offer to sell at that price.
+            Product names, descriptions, prices, and reviews are illustrative content. Product
+            illustrations are decorative collection artwork, not photographs. Prices are shown in a single
+            currency and do not constitute an offer to sell at that price.
           </p>
         </section>
 

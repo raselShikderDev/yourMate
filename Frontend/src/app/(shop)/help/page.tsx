@@ -11,7 +11,7 @@ type QA = { q: string; a: string };
 const faqs: QA[] = [
   {
     q: "Is this a real store?",
-    a: "yourMate is a storefront built on the same architecture as a production store, but it is served with seeded sample data. It does not collect payments, place real orders, or persist data across page reloads. Checkout completes without collecting payment.",
+    a: "yourMate is a storefront built on the same architecture as a production store, but it is served with a curated catalog. It does not collect payments, place real orders, or persist data across page reloads. Checkout completes without collecting payment.",
   },
   {
     q: "What happens when I check out?",
@@ -27,7 +27,7 @@ const faqs: QA[] = [
   },
   {
     q: "Are the product photos real?",
-    a: "Product illustrations are decorative collection artwork, not photographs. Product reviews are sample content.",
+    a: "Product illustrations are decorative collection artwork, not photographs. Product reviews are illustrative.",
   },
   {
     q: "How are shipping costs worked out?",

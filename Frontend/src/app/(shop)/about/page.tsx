@@ -29,14 +29,14 @@ export default function AboutPage() {
 
         <h2>What this storefront does not do</h2>
         <p>
-          yourMate runs on the same stack as a production store, but it is served with seeded sample data.
+          yourMate runs on the same stack as a production store, but it is served with a curated catalog.
           It does not collect payments, place real orders, persist data across reloads, or authenticate
           real customers. Checkout completes without collecting payment, and an order marked “paid” does
           not mean money was collected.
         </p>
         <p>
           Product illustrations are decorative collection artwork, not product photographs. Product
-          reviews are sample content.
+          reviews are illustrative.
         </p>
 
         <h2>Under the hood</h2>

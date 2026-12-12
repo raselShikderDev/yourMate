@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         <section aria-labelledby="collect-heading">
           <h2 id="collect-heading">What this storefront holds</h2>
           <p>
-            This storefront is served with seeded sample data and does not operate a live customer
+            This storefront is served with a curated catalog and does not operate a live customer
             database, and it does not sell or share anything. When you interact with it, the software
             keeps only what it needs to run the flow:
           </p>
