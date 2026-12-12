@@ -8,6 +8,7 @@ import { actionClass, outlineActionClass } from "@/components/shared/empty-state
 import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/shared/skeletons";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { apiFieldErrors, groupFieldErrors, stripBodyPrefix, type GroupedFieldErrors } from "@/lib/validation/field-errors";
 import { formatMoney } from "@/lib/money";
 
 const fieldClass =
@@ -25,6 +26,14 @@ function problemDetail(text: string): string {
     // fall through to the raw text
   }
   return text || "That action could not be completed.";
+}
+
+/** Strip the backend's `body.` prefix so server errors land on the right field. */
+function groupServerErrors(error: unknown): GroupedFieldErrors {
+  const grouped = groupFieldErrors(apiFieldErrors(error));
+  const byField: Record<string, string> = {};
+  for (const [key, message] of Object.entries(grouped.byField)) byField[stripBodyPrefix(key)] = message;
+  return { byField, summary: grouped.summary };
 }
 
 export default function AdminProductDetailPage() {
@@ -48,17 +57,20 @@ export default function AdminProductDetailPage() {
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<"DRAFT" | "ACTIVE" | "ARCHIVED">("DRAFT");
+  const [editErrors, setEditErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
 
   // new variant form state
   const [newSku, setNewSku] = useState("");
   const [newVariantName, setNewVariantName] = useState("");
   const [newPrice, setNewPrice] = useState("");
+  const [variantErrors, setVariantErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
 
   // inventory adjust state
   const [adjustVariantId, setAdjustVariantId] = useState("");
   const [adjustWarehouseId, setAdjustWarehouseId] = useState("");
   const [adjustDelta, setAdjustDelta] = useState("");
   const [adjustReason, setAdjustReason] = useState("");
+  const [inventoryErrors, setInventoryErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
   const [movements, setMovements] = useState<Movement[]>([]);
 
   async function apiFetch(url: string, options: RequestInit = {}) {
@@ -108,6 +120,16 @@ export default function AdminProductDetailPage() {
   async function saveEdits(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
+    setEditErrors({ byField: {}, summary: [] });
+    const byField: Record<string, string> = {};
+    if (!name.trim()) byField.name = "Product name is required.";
+    if (!slug.trim()) byField.slug = "Slug is required.";
+    if (!description.trim()) byField.description = "Description is required.";
+    if (Object.keys(byField).length) {
+      setEditErrors({ byField, summary: Object.values(byField) });
+      setBusy(false);
+      return;
+    }
     try {
       const updated = await apiFetch(`/api/v1/admin/catalog/products/${id}`, {
         method: "PATCH",
@@ -117,7 +139,12 @@ export default function AdminProductDetailPage() {
       setProduct(updated);
       setNotice("Product updated.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn't update the product.");
+      const grouped = groupServerErrors(cause);
+      if (grouped.byField && Object.keys(grouped.byField).length) {
+        setEditErrors(grouped);
+      } else {
+        setEditErrors({ byField: {}, summary: [cause instanceof Error ? cause.message : "Couldn't update the product."] });
+      }
     } finally {
       setBusy(false);
     }
@@ -126,9 +153,18 @@ export default function AdminProductDetailPage() {
   async function addVariant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
+    setVariantErrors({ byField: {}, summary: [] });
+    const byField: Record<string, string> = {};
+    if (!newSku.trim()) byField.sku = "SKU is required.";
+    if (!newVariantName.trim()) byField.name = "Variant name is required.";
+    const cents = Math.round(parseFloat(newPrice) * 100);
+    if (Number.isNaN(cents) || cents < 0) byField.price = "Price must be a non-negative amount.";
+    if (Object.keys(byField).length) {
+      setVariantErrors({ byField, summary: Object.values(byField) });
+      setBusy(false);
+      return;
+    }
     try {
-      const cents = Math.round(parseFloat(newPrice) * 100);
-      if (Number.isNaN(cents) || cents < 0) throw new Error("Price must be a non-negative amount.");
       await apiFetch(`/api/v1/admin/catalog/products/${id}/variants`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -138,7 +174,12 @@ export default function AdminProductDetailPage() {
       await loadProduct();
       setNotice("Variant added.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn't add the variant.");
+      const grouped = groupServerErrors(cause);
+      if (grouped.byField && Object.keys(grouped.byField).length) {
+        setVariantErrors(grouped);
+      } else {
+        setVariantErrors({ byField: {}, summary: [cause instanceof Error ? cause.message : "Couldn't add the variant."] });
+      }
     } finally {
       setBusy(false);
     }
@@ -147,9 +188,17 @@ export default function AdminProductDetailPage() {
   async function adjustStock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
+    setInventoryErrors({ byField: {}, summary: [] });
+    const byField: Record<string, string> = {};
+    const delta = parseInt(adjustDelta, 10);
+    if (Number.isNaN(delta) || delta === 0) byField.delta = "Enter a non-zero adjustment.";
+    if (!adjustReason.trim()) byField.reason = "Reason is required.";
+    if (Object.keys(byField).length) {
+      setInventoryErrors({ byField, summary: Object.values(byField) });
+      setBusy(false);
+      return;
+    }
     try {
-      const delta = parseInt(adjustDelta, 10);
-      if (Number.isNaN(delta) || delta === 0) throw new Error("Enter a non-zero adjustment.");
       await apiFetch("/api/v1/admin/catalog/inventory/adjust", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -161,7 +210,12 @@ export default function AdminProductDetailPage() {
       setMovements(data.items);
       setNotice("Inventory adjusted.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn't adjust inventory.");
+      const grouped = groupServerErrors(cause);
+      if (grouped.byField && Object.keys(grouped.byField).length) {
+        setInventoryErrors(grouped);
+      } else {
+        setInventoryErrors({ byField: {}, summary: [cause instanceof Error ? cause.message : "Couldn't adjust inventory."] });
+      }
     } finally {
       setBusy(false);
     }
@@ -220,10 +274,10 @@ export default function AdminProductDetailPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="mb-4 text-base font-semibold">Edit product</h2>
-          <form onSubmit={saveEdits} className="space-y-3">
-            <label className={labelClass}>Name<input className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} required /></label>
-            <label className={labelClass}>Slug<input className={fieldClass} value={slug} onChange={(e) => setSlug(e.target.value)} required /></label>
-            <label className={labelClass}>Description<textarea className={`${fieldClass} min-h-20`} value={description} onChange={(e) => setDescription(e.target.value)} required /></label>
+          <form onSubmit={saveEdits} noValidate className="space-y-3">
+            <label className={labelClass}>Name<input className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} required aria-invalid={Boolean(editErrors.byField.name)} />{editErrors.byField.name && <span role="alert" className="text-xs font-normal text-destructive">{editErrors.byField.name}</span>}</label>
+            <label className={labelClass}>Slug<input className={fieldClass} value={slug} onChange={(e) => setSlug(e.target.value)} required aria-invalid={Boolean(editErrors.byField.slug)} />{editErrors.byField.slug && <span role="alert" className="text-xs font-normal text-destructive">{editErrors.byField.slug}</span>}</label>
+            <label className={labelClass}>Description<textarea className={`${fieldClass} min-h-20`} value={description} onChange={(e) => setDescription(e.target.value)} required aria-invalid={Boolean(editErrors.byField.description)} />{editErrors.byField.description && <span role="alert" className="text-xs font-normal text-destructive">{editErrors.byField.description}</span>}</label>
             <label className={labelClass}>Status
               <select className={fieldClass} value={status} onChange={(e) => setStatus(e.target.value as "DRAFT" | "ACTIVE" | "ARCHIVED")}>
                 <option value="DRAFT">Draft</option>
@@ -231,6 +285,11 @@ export default function AdminProductDetailPage() {
                 <option value="ARCHIVED">Archived</option>
               </select>
             </label>
+            {editErrors.summary.length > 0 && (
+              <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive">
+                {editErrors.summary.map((message) => <li key={message}>{message}</li>)}
+              </ul>
+            )}
             <button type="submit" className={actionClass} disabled={busy}>Save changes</button>
           </form>
         </section>
@@ -249,13 +308,18 @@ export default function AdminProductDetailPage() {
             ))}
           </ul>
 
-          <form onSubmit={addVariant} className="mt-4 space-y-3 border-t border-border pt-4">
+          <form onSubmit={addVariant} noValidate className="mt-4 space-y-3 border-t border-border pt-4">
             <h3 className="text-sm font-semibold">Add variant</h3>
             <div className="grid gap-2 sm:grid-cols-3">
-              <input className={fieldClass} placeholder="SKU" value={newSku} onChange={(e) => setNewSku(e.target.value.toUpperCase())} required />
-              <input className={fieldClass} placeholder="Name" value={newVariantName} onChange={(e) => setNewVariantName(e.target.value)} required />
-              <input className={fieldClass} placeholder="Price" type="number" step="0.01" min="0" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} required />
+              <div className="flex flex-col gap-1"><input className={fieldClass} placeholder="SKU" value={newSku} onChange={(e) => setNewSku(e.target.value.toUpperCase())} required aria-invalid={Boolean(variantErrors.byField.sku)} />{variantErrors.byField.sku && <span role="alert" className="text-xs font-normal text-destructive">{variantErrors.byField.sku}</span>}</div>
+              <div className="flex flex-col gap-1"><input className={fieldClass} placeholder="Name" value={newVariantName} onChange={(e) => setNewVariantName(e.target.value)} required aria-invalid={Boolean(variantErrors.byField.name)} />{variantErrors.byField.name && <span role="alert" className="text-xs font-normal text-destructive">{variantErrors.byField.name}</span>}</div>
+              <div className="flex flex-col gap-1"><input className={fieldClass} placeholder="Price" type="number" step="0.01" min="0" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} required aria-invalid={Boolean(variantErrors.byField.price)} />{variantErrors.byField.price && <span role="alert" className="text-xs font-normal text-destructive">{variantErrors.byField.price}</span>}</div>
             </div>
+            {variantErrors.summary.length > 0 && (
+              <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive">
+                {variantErrors.summary.map((message) => <li key={message}>{message}</li>)}
+              </ul>
+            )}
             <button type="submit" className={outlineActionClass} disabled={busy}>Add variant</button>
           </form>
         </section>
@@ -263,7 +327,7 @@ export default function AdminProductDetailPage() {
 
       <section className="mt-6 rounded-2xl border border-border bg-card p-5">
         <h2 className="mb-4 text-base font-semibold">Inventory</h2>
-        <form onSubmit={adjustStock} className="grid gap-3 sm:grid-cols-4">
+        <form onSubmit={adjustStock} noValidate className="grid gap-3 sm:grid-cols-4">
           <label className={labelClass}>Variant
             <select className={fieldClass} value={adjustVariantId} onChange={(e) => setAdjustVariantId(e.target.value)}>
               {product.variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.sku}</option>)}
@@ -275,11 +339,18 @@ export default function AdminProductDetailPage() {
             </select>
           </label>
           <label className={labelClass}>Adjustment
-            <input className={fieldClass} type="number" placeholder="+5 / -2" value={adjustDelta} onChange={(e) => setAdjustDelta(e.target.value)} required />
+            <input className={fieldClass} type="number" placeholder="+5 / -2" value={adjustDelta} onChange={(e) => setAdjustDelta(e.target.value)} required aria-invalid={Boolean(inventoryErrors.byField.delta)} />
+            {inventoryErrors.byField.delta && <span role="alert" className="text-xs font-normal text-destructive">{inventoryErrors.byField.delta}</span>}
           </label>
           <label className={labelClass}>Reason
-            <input className={fieldClass} placeholder="Why?" value={adjustReason} onChange={(e) => setAdjustReason(e.target.value)} required />
+            <input className={fieldClass} placeholder="Why?" value={adjustReason} onChange={(e) => setAdjustReason(e.target.value)} required aria-invalid={Boolean(inventoryErrors.byField.reason)} />
+            {inventoryErrors.byField.reason && <span role="alert" className="text-xs font-normal text-destructive">{inventoryErrors.byField.reason}</span>}
           </label>
+          {inventoryErrors.summary.length > 0 && (
+            <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive sm:col-span-4">
+              {inventoryErrors.summary.map((message) => <li key={message}>{message}</li>)}
+            </ul>
+          )}
           <div className="sm:col-span-4"><button type="submit" className={actionClass} disabled={busy}>Adjust stock</button></div>
         </form>
 

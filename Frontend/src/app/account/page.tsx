@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/shared/skeletons";
 import { loadOrders } from "@/features/orders/slice";
 import { beginMfaSetup, confirmMfaEnable, turnOffMfa } from "@/features/auth/slice";
+import { apiFieldErrors, groupFieldErrors, stripBodyPrefix, type GroupedFieldErrors } from "@/lib/validation/field-errors";
 import { formatMoney } from "@/lib/money";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
@@ -16,6 +17,14 @@ function problemDetail(error: unknown): string {
     return error.detail;
   }
   return "That action could not be completed.";
+}
+
+/** Strip the backend's `body.` prefix so server errors land on the right field. */
+function groupServerErrors(error: unknown): GroupedFieldErrors {
+  const grouped = groupFieldErrors(apiFieldErrors(error));
+  const byField: Record<string, string> = {};
+  for (const [key, message] of Object.entries(grouped.byField)) byField[stripBodyPrefix(key)] = message;
+  return { byField, summary: grouped.summary };
 }
 
 export default function AccountPage() {
@@ -127,18 +136,20 @@ function MfaManager({ enabled }: { enabled: boolean }) {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
-  const [error, setError] = useState("");
+  const [activateErrors, setActivateErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
+  const [disableErrors, setDisableErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
   const [busy, setBusy] = useState(false);
 
   async function startSetup() {
     setBusy(true);
-    setError("");
+    setActivateErrors({ byField: {}, summary: [] });
+    setDisableErrors({ byField: {}, summary: [] });
     try {
       const result = await dispatch(beginMfaSetup()).unwrap();
       setSecret(result);
       setStage("setup");
     } catch (err) {
-      setError(problemDetail(err));
+      setActivateErrors({ byField: {}, summary: [problemDetail(err)] });
     } finally {
       setBusy(false);
     }
@@ -146,9 +157,16 @@ function MfaManager({ enabled }: { enabled: boolean }) {
 
   async function activate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!code.trim()) return;
+    setActivateErrors({ byField: {}, summary: [] });
+    if (!code.trim()) {
+      setActivateErrors({ byField: { code: "Enter a 6-digit code." }, summary: ["Enter a 6-digit code."] });
+      return;
+    }
+    if (!/^\d{6}$/.test(code.trim())) {
+      setActivateErrors({ byField: { code: "Enter a 6-digit code." }, summary: ["Enter a 6-digit code."] });
+      return;
+    }
     setBusy(true);
-    setError("");
     try {
       const result = await dispatch(confirmMfaEnable(code.trim())).unwrap();
       setRecoveryCodes(result.recoveryCodes);
@@ -156,7 +174,10 @@ function MfaManager({ enabled }: { enabled: boolean }) {
       setCode("");
       setSecret("");
     } catch (err) {
-      setError(problemDetail(err));
+      const grouped = groupServerErrors(err);
+      setActivateErrors(grouped.byField && Object.keys(grouped.byField).length
+        ? grouped
+        : { byField: {}, summary: [problemDetail(err)] });
     } finally {
       setBusy(false);
     }
@@ -164,14 +185,20 @@ function MfaManager({ enabled }: { enabled: boolean }) {
 
   async function disable(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!password) return;
+    setDisableErrors({ byField: {}, summary: [] });
+    if (!password) {
+      setDisableErrors({ byField: { password: "Enter your password." }, summary: ["Enter your password."] });
+      return;
+    }
     setBusy(true);
-    setError("");
     try {
       await dispatch(turnOffMfa(password)).unwrap();
       setPassword("");
     } catch (err) {
-      setError(problemDetail(err));
+      const grouped = groupServerErrors(err);
+      setDisableErrors(grouped.byField && Object.keys(grouped.byField).length
+        ? grouped
+        : { byField: {}, summary: [problemDetail(err)] });
     } finally {
       setBusy(false);
     }
@@ -179,8 +206,6 @@ function MfaManager({ enabled }: { enabled: boolean }) {
 
   return (
     <div>
-      {error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
-
       {recoveryCodes && (
         <div className="mb-4 rounded-xl border border-border bg-background p-3">
           <p className="text-sm font-semibold">Save your recovery codes now</p>
@@ -203,7 +228,7 @@ function MfaManager({ enabled }: { enabled: boolean }) {
       )}
 
       {enabled ? (
-        <form onSubmit={disable} className="space-y-3">
+        <form onSubmit={disable} noValidate className="space-y-3">
           <p className="text-sm text-muted-foreground">
             Two-factor authentication is <strong className="text-card-foreground">active</strong>. Enter
             your password to turn it off.
@@ -220,13 +245,22 @@ function MfaManager({ enabled }: { enabled: boolean }) {
             placeholder="Current password"
             className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
             required
+            aria-invalid={Boolean(disableErrors.byField.password)}
           />
+          {disableErrors.byField.password && (
+            <p role="alert" className="text-xs text-destructive">{disableErrors.byField.password}</p>
+          )}
+          {disableErrors.summary.length > 0 && (
+            <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive">
+              {disableErrors.summary.map((message) => <li key={message}>{message}</li>)}
+            </ul>
+          )}
           <button type="submit" className={outlineActionClass} disabled={busy || !password}>
             {busy ? "Disabling…" : "Turn off two-factor"}
           </button>
         </form>
       ) : stage === "setup" ? (
-        <form onSubmit={activate} className="space-y-3">
+        <form onSubmit={activate} noValidate className="space-y-3">
           <p className="text-sm text-muted-foreground">
             Add this secret to your authenticator app, then enter the current 6-digit code.
           </p>
@@ -245,7 +279,16 @@ function MfaManager({ enabled }: { enabled: boolean }) {
             placeholder="6-digit code"
             className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
             required
+            aria-invalid={Boolean(activateErrors.byField.code)}
           />
+          {activateErrors.byField.code && (
+            <p role="alert" className="text-xs text-destructive">{activateErrors.byField.code}</p>
+          )}
+          {activateErrors.summary.length > 0 && (
+            <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive">
+              {activateErrors.summary.map((message) => <li key={message}>{message}</li>)}
+            </ul>
+          )}
           <button type="submit" className={actionClass} disabled={busy || !code.trim()}>
             {busy ? "Verifying…" : "Activate two-factor"}
           </button>

@@ -58,6 +58,16 @@ function isDefaultZodMessage(message: string): boolean {
   return ZOD_DEFAULT_MESSAGES.some((prefix) => message.startsWith(prefix));
 }
 
+/**
+ * Strip the request-source prefix the backend adds to `invalid_params` field
+ * names ("body.code" → "code", "body.variants.0.sku" → "variants.0.sku").
+ * Admin forms use flat field keys; the source prefix would otherwise orphan the
+ * error into the summary.
+ */
+export function stripBodyPrefix(field: string): string {
+  return field.replace(/^(body|query|params)\./, "");
+}
+
 /** "postalCode" → "Postal code", "line1" → "Line 1". */
 export function fieldLabel(key: string): string {
   const override = FIELD_LABELS[key];
