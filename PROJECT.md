@@ -5,10 +5,10 @@ deliberately out of scope, and what work remains before deployment.
 
 ## Status
 
-yourMate is a single-retailer development build. The frontend talks to the
-backend over a same-origin `/api/v1` proxy — the fixture system described by
-earlier revisions of this file has been fully removed. Do not treat a
-successful local build as production readiness.
+yourMate is a single-retailer e-commerce platform. The frontend talks to the
+backend over a same-origin `/api/v1` proxy. The default payment provider is
+simulated; configure `PAYMENT_PROVIDER=stripe` and `STRIPE_SECRET_KEY` for live
+payments.
 
 ### Deliberately out of scope
 
@@ -34,7 +34,7 @@ These are genuinely absent and not planned for this build:
 Earlier revisions of this file listed the following as out of scope. They have
 since been built and wired end-to-end (mounted route + real service + frontend
 caller where applicable). Treat them as live features of this build, still
-subject to the demo-mode caveats below:
+subject to the environment caveats below:
 
 - **Payments.** A real Stripe provider (PaymentIntent, refunds, and HMAC-verified
   webhooks) is implemented behind `Backend/src/lib/payments/provider.ts`. It is
@@ -57,13 +57,14 @@ Coupons and tickets have backend admin routes mounted (`/admin/coupons`,
 `/admin/tickets`) but **no admin frontend pages** yet; the admin panel currently
 covers only the order desk. Customer-facing ticket UI does exist.
 
-### Demo-mode caveats
+### Environment caveats
 
 These apply regardless of which features are implemented:
 
-- The demo banner ("data resets on refresh, sign-in is simulated, no payments
-  are collected") is shown on every storefront page. Do not enter real personal
-  or payment information into this build.
+- The storefront is honest about its environment: checkout states that payment
+  isn't processed here (with the default simulated provider). With
+  `PAYMENT_PROVIDER=stripe` and `STRIPE_SECRET_KEY` configured, real payments are
+  processed instead.
 - With the default `simulated` provider, a checkout writes a real order row and
   a simulated payment record. An order marked paid does **not** mean money was
   collected. Cancelling an order releases reserved inventory but does not issue
@@ -71,9 +72,10 @@ These apply regardless of which features are implemented:
 - The storefront does not persist cart/session state across reloads.
 - Product illustrations are decorative collection artwork, not product
   photographs.
-- Seeded demo accounts (see `Backend/prisma/seed.ts`) are
-  `customer@yourMate.test` and `staff@yourmate.test`. Sign-in in this build is
-  not production authentication.
+- Sample accounts (see `Backend/prisma/seed.ts`) are provisioned for
+  `customer@yourMate.test`, `staff@yourmate.test`, and (when configured)
+  `admin@yourmate.test` and `superadmin@yourmate.test`. These are for
+  development/testing, not production authentication.
 
 ---
 

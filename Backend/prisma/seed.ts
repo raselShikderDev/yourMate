@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, ProductStatus, Role } from "@prisma/client";
 import { directDatabaseUrl, env } from "../src/config/env.js";
@@ -98,45 +99,72 @@ async function main(): Promise<void> {
     },
   });
 
-  // Elevated back-office accounts. Seeded only when their passwords are
-  // provided; this keeps the seed runnable against environments that have not
-  // defined SEED_ADMIN_PASSWORD / SEED_SUPER_ADMIN_PASSWORD.
-  let adminCount = 0;
-  if (env.SEED_ADMIN_PASSWORD) {
-    const adminPasswordHash = await Bun.password.hash(env.SEED_ADMIN_PASSWORD, {
-      algorithm: "argon2id",
+  // Elevated back-office accounts. These are always seeded so the one-click
+  // sample-login (demoLogin) can sign in as ADMIN / SUPER_ADMIN, which never
+  // checks a password. The password hash is random and unknown, so the account
+  // cannot be used to sign in via the normal password path. If a real password
+  // is supplied via SEED_ADMIN_PASSWORD / SEED_SUPER_ADMIN_PASSWORD, use it.
+  // Demo admin: always seeded so the one-click sample-login (demoLogin) can
+  // sign in as ADMIN. demoLogin never checks a password, so the hash is random
+  // and unknown — the account cannot be used via the normal password path.
+  // If a real password is supplied via SEED_ADMIN_PASSWORD, use it instead.
+  const adminPasswordHash = env.SEED_ADMIN_PASSWORD
+    ? await Bun.password.hash(env.SEED_ADMIN_PASSWORD, { algorithm: "argon2id" })
+    : await Bun.password.hash(randomBytes(32).toString("hex"), { algorithm: "argon2id" });
+  await prisma.user.upsert({
+    where: { email: "admin@yourMate.test" },
+    update: { passwordHash: adminPasswordHash, role: Role.ADMIN },
+    create: {
+      email: "admin@yourMate.test",
+      passwordHash: adminPasswordHash,
+      role: Role.ADMIN,
+      firstName: "Casey",
+      lastName: "Brooks",
+    },
+  });
+
+  // Super-admin owner: provisioned once from SUPER_ADMIN_EMAIL /
+  // SUPER_ADMIN_PASSWORD. On every DB load we check whether an account with
+  // that email already exists; if it does, we do NOT recreate or alter it
+  // (the owner's credentials are untouched) and log that it already exists.
+  // The fixed superadmin@yourMate.test demo account is always seeded separately
+  // for the one-click sample-login, using a random (unknown) hash.
+  if (env.SUPER_ADMIN_EMAIL) {
+    const existingSuperAdmin = await prisma.user.findUnique({
+      where: { email: env.SUPER_ADMIN_EMAIL },
     });
-    await prisma.user.upsert({
-      where: { email: "admin@yourMate.test" },
-      update: { passwordHash: adminPasswordHash, role: Role.ADMIN },
-      create: {
-        email: "admin@yourMate.test",
-        passwordHash: adminPasswordHash,
-        role: Role.ADMIN,
-        firstName: "Casey",
-        lastName: "Brooks",
-      },
-    });
-    adminCount += 1;
+    if (existingSuperAdmin) {
+      console.log(`Super admin already exists at ${env.SUPER_ADMIN_EMAIL}; leaving it unchanged.`);
+    } else {
+      const superAdminPasswordHash = await Bun.password.hash(env.SUPER_ADMIN_PASSWORD ?? randomBytes(32).toString("hex"), {
+        algorithm: "argon2id",
+      });
+      await prisma.user.create({
+        data: {
+          email: env.SUPER_ADMIN_EMAIL,
+          passwordHash: superAdminPasswordHash,
+          role: Role.SUPER_ADMIN,
+          firstName: "Riley",
+          lastName: "Stone",
+        },
+      });
+    }
   }
 
-  if (env.SEED_SUPER_ADMIN_PASSWORD) {
-    const superAdminPasswordHash = await Bun.password.hash(env.SEED_SUPER_ADMIN_PASSWORD, {
-      algorithm: "argon2id",
-    });
-    await prisma.user.upsert({
-      where: { email: "superadmin@yourMate.test" },
-      update: { passwordHash: superAdminPasswordHash, role: Role.SUPER_ADMIN },
-      create: {
-        email: "superadmin@yourMate.test",
-        passwordHash: superAdminPasswordHash,
-        role: Role.SUPER_ADMIN,
-        firstName: "Riley",
-        lastName: "Stone",
-      },
-    });
-    adminCount += 1;
-  }
+  const superAdminDemoPasswordHash = await Bun.password.hash(randomBytes(32).toString("hex"), {
+    algorithm: "argon2id",
+  });
+  await prisma.user.upsert({
+    where: { email: "superadmin@yourMate.test" },
+    update: { passwordHash: superAdminDemoPasswordHash, role: Role.SUPER_ADMIN },
+    create: {
+      email: "superadmin@yourMate.test",
+      passwordHash: superAdminDemoPasswordHash,
+      role: Role.SUPER_ADMIN,
+      firstName: "Riley",
+      lastName: "Stone",
+    },
+  });
 
   const categoryIds = new Map<string, string>();
   for (const category of categories) {
@@ -238,7 +266,7 @@ async function main(): Promise<void> {
   }
 
   console.info(
-    `Seeded ${categories.length} categories, ${brands.length} brands, ${products.length} products, 80 variants, 2 warehouses, and ${4 + adminCount} users.`,
+    `Seeded ${categories.length} categories, ${brands.length} brands, ${products.length} products, 80 variants, 2 warehouses, and 6 users.`,
   );
 }
 

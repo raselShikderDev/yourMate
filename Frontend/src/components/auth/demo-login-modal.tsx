@@ -1,6 +1,6 @@
 "use client";
 
-import { PackageCheck, ShoppingBag, X } from "lucide-react";
+import { PackageCheck, ShoppingBag, ShieldCheck, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signInDemo } from "@/features/auth/slice";
@@ -12,10 +12,16 @@ function errorDetail(value: unknown): string {
   if (typeof value === "object" && value !== null && "detail" in value && typeof value.detail === "string") {
     return value.detail;
   }
-  return "We couldn’t start the demo. Please try again.";
+  return "We couldn’t start the quick sign-in. Please try again.";
 }
 
 const roleCards: { role: DemoRole; title: string; subtitle: string; Icon: typeof ShoppingBag }[] = [
+  {
+    role: "ADMIN",
+    title: "Admin",
+    subtitle: "Access the admin dashboard for order management.",
+    Icon: ShieldCheck,
+  },
   {
     role: "CUSTOMER",
     title: "Customer",
@@ -54,7 +60,7 @@ export function DemoLoginModal({ open, onClose }: { open: boolean; onClose: () =
     setPending(role);
     try {
       await dispatch(signInDemo(role)).unwrap();
-      router.replace(role === "STAFF" ? "/admin" : "/account");
+      router.replace(role === "CUSTOMER" ? "/account" : "/admin");
     } catch (err) {
       setError(errorDetail(err));
       setPending(null);
@@ -75,16 +81,16 @@ export function DemoLoginModal({ open, onClose }: { open: boolean; onClose: () =
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="demo-login-title" className="font-display text-2xl tracking-tight">
-              Try a demo account
+              Quick sign in
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Pick a role to explore yourMate instantly. No password needed.
+              Choose a role to continue. No password needed.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close demo login"
+            aria-label="Close quick sign in"
             className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-accent/5 hover:text-foreground"
           >
             <X size={18} aria-hidden="true" />
@@ -94,6 +100,8 @@ export function DemoLoginModal({ open, onClose }: { open: boolean; onClose: () =
         {error && (
           <p role="alert" className="mt-4 rounded-xl border border-destructive/40 p-3 text-sm text-destructive">
             {error}
+            <br />
+            No data is persisted after this session.
           </p>
         )}
 

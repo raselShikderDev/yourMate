@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/shared/page-header";
 
 export const metadata: Metadata = {
   title: "Help & FAQ",
-  description: "Answers about this storefront demo, plus contact details for the yourMate team.",
+  description: "Answers about this storefront, plus contact details for the yourMate team.",
 };
 
 type QA = { q: string; a: string };
@@ -11,27 +11,27 @@ type QA = { q: string; a: string };
 const faqs: QA[] = [
   {
     q: "Is this a real store?",
-    a: "No. yourMate is a development build. It does not collect payments, place real orders, or persist data across page reloads. Checkout is simulated, and the banner on every page says so.",
+    a: "yourMate is a storefront built on the same architecture as a production store, but it is served with a curated catalog. It does not collect payments, place real orders, or persist data across page reloads. Checkout completes without collecting payment.",
   },
   {
     q: "What happens when I check out?",
-    a: "Checkout creates a simulated order so you can walk the whole flow end to end. Nothing is charged and nothing is shipped. The confirmation shows a demo order number and a total, and explicitly notes that no payment was collected.",
+    a: "Checkout creates an order so you can walk the whole flow end to end. Nothing is charged and nothing is shipped. The confirmation shows an order number and a total, and notes that no payment was collected.",
   },
   {
     q: "Why did my cart empty out?",
-    a: "This build does not persist state across reloads. Refreshing the page resets the catalog, cart, and any demo session back to its starting point.",
+    a: "This storefront does not persist state across reloads. Refreshing the page resets the catalog, cart, and any session back to its starting point.",
   },
   {
     q: "Do I need an account to shop?",
-    a: "No. You can browse, add to your cart, and walk through simulated checkout as a guest. The Account area is for viewing demo order history after signing in.",
+    a: "No. You can browse, add to your cart, and walk through checkout as a guest. The Account area is for viewing your order history after signing in.",
   },
   {
     q: "Are the product photos real?",
-    a: "Product illustrations are decorative collection artwork, not photographs. Product reviews are fixture content shown for demonstration.",
+    a: "Product illustrations are decorative collection artwork, not photographs. Product reviews are illustrative.",
   },
   {
     q: "How are shipping costs worked out?",
-    a: "Shipping is calculated at checkout. The demo offers a standard and an express option, and the available cost for each is shown when you choose one. For the specific amounts, see Shipping & returns.",
+    a: "Shipping is calculated at checkout. There is a standard and an express option, and the cost for each is shown when you choose one. For the specific amounts, see Shipping & returns.",
   },
 ];
 
@@ -60,7 +60,7 @@ export default function HelpPage() {
       <section aria-labelledby="contact-heading" className="mt-10">
         <h2 id="contact-heading" className="font-display text-2xl tracking-tight">Contact</h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          This is a development project, so there is no live support inbox yet.
+          This storefront does not have a live support inbox yet.
         </p>
         {/* TODO(contact): replace with the real support email and, if applicable,
             a mailing address or contact form once the business provides one. */}

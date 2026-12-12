@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/shared/skeletons";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { addCoupon, editCoupon, loadCoupons, removeCoupon } from "@/features/coupons/slice";
 import type { CouponDto } from "@/features/coupons/types";
+import { apiFieldErrors, groupFieldErrors, stripBodyPrefix, type GroupedFieldErrors } from "@/lib/validation/field-errors";
 import { formatMoney } from "@/lib/money";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
@@ -16,6 +17,14 @@ function problemDetail(error: unknown): string {
     return error.detail;
   }
   return "That action could not be completed.";
+}
+
+/** Strip the backend's `body.` prefix so server errors land on the right field. */
+function groupServerErrors(error: unknown): GroupedFieldErrors {
+  const grouped = groupFieldErrors(apiFieldErrors(error));
+  const byField: Record<string, string> = {};
+  for (const [key, message] of Object.entries(grouped.byField)) byField[stripBodyPrefix(key)] = message;
+  return { byField, summary: grouped.summary };
 }
 
 function discountLabel(coupon: CouponDto): string {
@@ -167,48 +176,75 @@ function CreateCouponForm({
   const [minSubtotal, setMinSubtotal] = useState("0.00");
   const [maxRedemptions, setMaxRedemptions] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
   const busy = mutation.status === "loading";
+
+  const fieldError = (key: string) => errors.byField[key] ?? "";
+
+  function clearErrors() {
+    setErrors({ byField: {}, summary: [] });
+  }
+
+  function setFieldError(key: string, message: string) {
+    setErrors({ byField: { [key]: message }, summary: [message] });
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
-    const minCents = Math.round(parseFloat(minSubtotal || "0") * 100);
-    if (Number.isNaN(minCents) || minCents < 0) {
-      setError("Minimum subtotal must be a non-negative amount.");
+    clearErrors();
+
+    const trimmedCode = code.trim();
+    if (!trimmedCode) {
+      setFieldError("code", "Coupon code is required.");
+      return;
+    }
+    if (trimmedCode.length > 40) {
+      setFieldError("code", "Coupon code must be 40 characters or fewer.");
       return;
     }
 
-    const input: Parameters<typeof addCoupon>[0] = {
-      code: code.trim().toUpperCase(),
-      minSubtotalCents: minCents,
-      active: true,
-    };
+    const minCents = Math.round(parseFloat(minSubtotal || "0") * 100);
+    if (Number.isNaN(minCents) || minCents < 0) {
+      setFieldError("minSubtotal", "Minimum subtotal must be a non-negative amount.");
+      return;
+    }
 
+    let percentOffBps: number | undefined;
+    let amountOffCents: number | undefined;
     if (discountType === "percent") {
       const percent = parseFloat(percentOff);
       if (Number.isNaN(percent) || percent <= 0 || percent > 100) {
-        setError("Percent off must be between 0 and 100.");
+        setFieldError("percentOff", "Percent off must be between 0 and 100.");
         return;
       }
-      input.percentOffBps = Math.round(percent * 100);
+      percentOffBps = Math.round(percent * 100);
     } else {
       const amount = parseFloat(amountOff);
       if (Number.isNaN(amount) || amount <= 0) {
-        setError("Amount off must be a positive value.");
+        setFieldError("amountOff", "Amount off must be a positive value.");
         return;
       }
-      input.amountOffCents = Math.round(amount * 100);
+      amountOffCents = Math.round(amount * 100);
     }
 
+    let maxRedemptionsValue: number | undefined;
     if (maxRedemptions.trim()) {
       const max = parseInt(maxRedemptions, 10);
       if (Number.isNaN(max) || max < 1) {
-        setError("Max redemptions must be a positive integer.");
+        setFieldError("maxRedemptions", "Max redemptions must be a positive integer.");
         return;
       }
-      input.maxRedemptions = max;
+      maxRedemptionsValue = max;
     }
+
+    const input: Parameters<typeof addCoupon>[0] = {
+      code: trimmedCode.toUpperCase(),
+      minSubtotalCents: minCents,
+      active: true,
+      ...(percentOffBps !== undefined ? { percentOffBps } : {}),
+      ...(amountOffCents !== undefined ? { amountOffCents } : {}),
+      ...(maxRedemptionsValue !== undefined ? { maxRedemptions: maxRedemptionsValue } : {}),
+    };
 
     if (expiresAt) {
       input.expiresAt = new Date(expiresAt).toISOString();
@@ -218,12 +254,15 @@ function CreateCouponForm({
       await dispatch(addCoupon(input)).unwrap();
       onDone();
     } catch (err) {
-      setError(problemDetail(err));
+      const grouped = groupServerErrors(err);
+      setErrors(grouped.byField && Object.keys(grouped.byField).length
+        ? grouped
+        : { byField: {}, summary: [problemDetail(err)] });
     }
   }
 
   return (
-    <form onSubmit={submit} className="mb-6 space-y-4 rounded-2xl border border-border bg-card p-5">
+    <form onSubmit={submit} noValidate className="mb-6 space-y-4 rounded-2xl border border-border bg-card p-5">
       <h2 className="text-base font-semibold">Create a coupon</h2>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -236,7 +275,11 @@ function CreateCouponForm({
             placeholder="SUMMER20"
             maxLength={40}
             required
+            aria-invalid={Boolean(fieldError("code"))}
           />
+          {fieldError("code") && (
+            <span role="alert" className="text-xs font-normal text-destructive">{fieldError("code")}</span>
+          )}
         </label>
 
         <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -265,7 +308,11 @@ function CreateCouponForm({
               value={percentOff}
               onChange={(e) => setPercentOff(e.target.value)}
               required
+              aria-invalid={Boolean(fieldError("percentOff"))}
             />
+            {fieldError("percentOff") && (
+              <span role="alert" className="text-xs font-normal text-destructive">{fieldError("percentOff")}</span>
+            )}
           </label>
         ) : (
           <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -278,7 +325,11 @@ function CreateCouponForm({
               value={amountOff}
               onChange={(e) => setAmountOff(e.target.value)}
               required
+              aria-invalid={Boolean(fieldError("amountOff"))}
             />
+            {fieldError("amountOff") && (
+              <span role="alert" className="text-xs font-normal text-destructive">{fieldError("amountOff")}</span>
+            )}
           </label>
         )}
 
@@ -291,7 +342,11 @@ function CreateCouponForm({
             className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm"
             value={minSubtotal}
             onChange={(e) => setMinSubtotal(e.target.value)}
+            aria-invalid={Boolean(fieldError("minSubtotal"))}
           />
+          {fieldError("minSubtotal") && (
+            <span role="alert" className="text-xs font-normal text-destructive">{fieldError("minSubtotal")}</span>
+          )}
         </label>
       </div>
 
@@ -305,7 +360,11 @@ function CreateCouponForm({
             value={maxRedemptions}
             onChange={(e) => setMaxRedemptions(e.target.value)}
             placeholder="Unlimited"
+            aria-invalid={Boolean(fieldError("maxRedemptions"))}
           />
+          {fieldError("maxRedemptions") && (
+            <span role="alert" className="text-xs font-normal text-destructive">{fieldError("maxRedemptions")}</span>
+          )}
         </label>
 
         <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -319,7 +378,11 @@ function CreateCouponForm({
         </label>
       </div>
 
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {errors.summary.length > 0 && (
+        <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive">
+          {errors.summary.map((message) => <li key={message}>{message}</li>)}
+        </ul>
+      )}
 
       <div className="flex gap-3">
         <button type="submit" className={actionClass} disabled={busy}>

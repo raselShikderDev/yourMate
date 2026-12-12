@@ -7,12 +7,21 @@ import { Skeleton } from "@/components/shared/skeletons";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { inviteStaff, assignRole, listTeam } from "@/features/people/api";
 import type { AdminUserDto, Role } from "@/features/people/types";
+import { apiFieldErrors, groupFieldErrors, stripBodyPrefix, type GroupedFieldErrors } from "@/lib/validation/field-errors";
 
 const fieldClass =
   "min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-card-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
 const labelClass = "flex flex-col gap-1 text-sm font-semibold";
 
 const ASSIGNABLE: Role[] = ["CUSTOMER", "STAFF", "ADMIN", "SUPER_ADMIN"];
+
+/** Strip the backend's `body.` prefix so server errors land on the right field. */
+function groupServerErrors(error: unknown): GroupedFieldErrors {
+  const grouped = groupFieldErrors(apiFieldErrors(error));
+  const byField: Record<string, string> = {};
+  for (const [key, message] of Object.entries(grouped.byField)) byField[stripBodyPrefix(key)] = message;
+  return { byField, summary: grouped.summary };
+}
 
 export default function AdminTeamPage() {
   const [items, setItems] = useState<AdminUserDto[]>([]);
@@ -27,6 +36,7 @@ export default function AdminTeamPage() {
   const [lastName, setLastName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<"STAFF" | "ADMIN">("STAFF");
+  const [inviteErrors, setInviteErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
 
   async function load() {
     setLoading(true);
@@ -47,13 +57,41 @@ export default function AdminTeamPage() {
     event.preventDefault();
     setBusyId("invite");
     setError(""); setNotice("");
+    setInviteErrors({ byField: {}, summary: [] });
+
+    const byField: Record<string, string> = {};
+    const emailValue = email.trim();
+    if (!emailValue) {
+      byField.email = "Email address is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) {
+      byField.email = "Email address must be valid.";
+    }
+    if (!firstName.trim()) byField.firstName = "First name is required.";
+    if (!lastName.trim()) byField.lastName = "Last name is required.";
+    if (!password) {
+      byField.password = "Temporary password is required.";
+    } else if (password.length < 12) {
+      byField.password = "Temporary password must be at least 12 characters.";
+    }
+    if (Object.keys(byField).length) {
+      setInviteErrors({ byField, summary: Object.values(byField) });
+      setBusyId(null);
+      return;
+    }
+
     try {
-      const created = await inviteStaff({ email: email.trim(), firstName: firstName.trim(), lastName: lastName.trim(), password, role });
+      const created = await inviteStaff({ email: emailValue, firstName: firstName.trim(), lastName: lastName.trim(), password, role });
       setItems((previous) => [created, ...previous]);
       setEmail(""); setFirstName(""); setLastName(""); setPassword("");
       setNotice(`Invited ${created.email} as ${created.role}. Share the temporary password securely.`);
-    } catch {
-      setError("Couldn't invite this user. The email may already be in use.");
+    } catch (cause) {
+      const grouped = groupServerErrors(cause);
+      if (grouped.byField && Object.keys(grouped.byField).length) {
+        setInviteErrors(grouped);
+      } else {
+        // e.g. the email is already in use (409 Conflict, no invalid_params).
+        setInviteErrors({ byField: {}, summary: ["Couldn't invite this user. The email may already be in use."] });
+      }
     } finally {
       setBusyId(null);
     }
@@ -87,11 +125,11 @@ export default function AdminTeamPage() {
 
       <section className="mb-6 rounded-2xl border border-border bg-card p-5">
         <h2 className="mb-4 text-base font-semibold">Invite a team member</h2>
-        <form onSubmit={invite} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label className={labelClass}>Email<input className={fieldClass} type="email" value={email} required onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className={labelClass}>First name<input className={fieldClass} value={firstName} required onChange={(e) => setFirstName(e.target.value)} /></label>
-          <label className={labelClass}>Last name<input className={fieldClass} value={lastName} required onChange={(e) => setLastName(e.target.value)} /></label>
-          <label className={labelClass}>Temporary password<input className={fieldClass} type="text" value={password} required minLength={12} onChange={(e) => setPassword(e.target.value)} /></label>
+        <form onSubmit={invite} noValidate className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className={labelClass}>Email<input className={fieldClass} type="email" value={email} required aria-invalid={Boolean(inviteErrors.byField.email)} onChange={(e) => setEmail(e.target.value)} />{inviteErrors.byField.email && <span role="alert" className="text-xs font-normal text-destructive">{inviteErrors.byField.email}</span>}</label>
+          <label className={labelClass}>First name<input className={fieldClass} value={firstName} required aria-invalid={Boolean(inviteErrors.byField.firstName)} onChange={(e) => setFirstName(e.target.value)} />{inviteErrors.byField.firstName && <span role="alert" className="text-xs font-normal text-destructive">{inviteErrors.byField.firstName}</span>}</label>
+          <label className={labelClass}>Last name<input className={fieldClass} value={lastName} required aria-invalid={Boolean(inviteErrors.byField.lastName)} onChange={(e) => setLastName(e.target.value)} />{inviteErrors.byField.lastName && <span role="alert" className="text-xs font-normal text-destructive">{inviteErrors.byField.lastName}</span>}</label>
+          <label className={labelClass}>Temporary password<input className={fieldClass} type="text" value={password} required minLength={12} aria-invalid={Boolean(inviteErrors.byField.password)} onChange={(e) => setPassword(e.target.value)} />{inviteErrors.byField.password && <span role="alert" className="text-xs font-normal text-destructive">{inviteErrors.byField.password}</span>}</label>
           <label className={labelClass}>Role
             <select className={fieldClass} value={role} onChange={(e) => setRole(e.target.value as "STAFF" | "ADMIN")}>
               <option value="STAFF">Staff</option>
@@ -99,6 +137,11 @@ export default function AdminTeamPage() {
             </select>
           </label>
           <div className="flex items-end"><button type="submit" className={actionClass} disabled={busyId === "invite"}>{busyId === "invite" ? "Inviting…" : "Send invite"}</button></div>
+          {inviteErrors.summary.length > 0 && (
+            <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive sm:col-span-2 lg:col-span-3">
+              {inviteErrors.summary.map((message) => <li key={message}>{message}</li>)}
+            </ul>
+          )}
         </form>
       </section>
 

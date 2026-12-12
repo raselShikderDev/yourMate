@@ -1,8 +1,8 @@
 # yourMate
 
-yourMate is a single-retailer e-commerce application: a customer-facing store plus a back-office admin area. A shopper browses products, fills a cart, checks out, and tracks orders. Staff process orders and support tickets. Admins manage the catalog, coupons, customers, reports, and store settings. Super Admins manage team members and roles.
+yourMate is a single-retailer e-commerce platform with a customer-facing storefront and a role-based back-office admin area. A shopper browses products, fills a cart, checks out, and tracks orders. Staff process orders and support tickets. Admins manage the catalog, coupons, customers, reports, and store settings. Super Admins manage team members and roles.
 
-It is a **development build**. With the default settings it uses a simulated payment provider (no real money moves) and a demo banner is shown on every storefront page. Do not enter real personal or payment information.
+The default payment provider is **simulated** (no real money moves); configure `PAYMENT_PROVIDER=stripe` and `STRIPE_SECRET_KEY` for real payments. Checkout is honest about this — a paid order does not mean money was collected unless Stripe is configured.
 
 ---
 
@@ -56,9 +56,10 @@ Open `Backend/.env` and set these. Generate real secrets — never ship the exam
 | `CSRF_SECRET` | Signs CSRF tokens (min 32 chars) |
 | `SEED_CUSTOMER_PASSWORD` | Password for the seeded customer (min 12 chars) |
 | `SEED_STAFF_PASSWORD` | Password for the seeded staff user (min 12 chars) |
-| `SEED_ADMIN_PASSWORD` | Optional; seeds an admin account |
-| `SEED_SUPER_ADMIN_PASSWORD` | Optional; seeds a super admin account |
+| `SUPER_ADMIN_EMAIL` | Email for the super-admin owner account (seeded once) |
+| `SUPER_ADMIN_PASSWORD` | Password for the super-admin owner account (min 12 chars) |
 | `PAYMENT_PROVIDER` | `simulated` (default) or `stripe` |
+| `STRIPE_SECRET_KEY` | Required if `PAYMENT_PROVIDER=stripe` |
 | `SMTP_HOST`, `MAIL_FROM` | Optional; enables real email, otherwise logs to console |
 
 ### 3. Install, migrate, seed, run
@@ -68,7 +69,7 @@ cd Backend
 bun install
 bunx prisma generate
 bunx prisma migrate deploy     # apply migrations to your database
-bun run seed                   # load demo catalog + users
+bun run seed                   # load sample catalog + users (optional)
 bun run dev                    # API on http://localhost:4000
 ```
 
@@ -88,9 +89,15 @@ The frontend proxies `/api/v1/*` to `http://localhost:4000`, so the API must be 
 - `http://localhost:4000/api/v1/healthz` — is the API up?
 - `http://localhost:4000/api/v1/readyz` — are the database and Redis reachable?
 
-### Seeded accounts
+### Seeded Accounts
 
-The seed creates accounts at `customer@yourMate.test`, `staff@yourmate.test`, and (if you set the optional admin passwords) `admin@yourmate.test` and `superadmin@yourmate.test`. Passwords come from the `SEED_*` variables. These are demo accounts, not production authentication.
+For development and testing, the seed creates the following sample accounts:
+- **Customer**: `customer@yourMate.test`
+- **Staff**: `staff@yourmate.test`
+- **Admin**: `admin@yourmate.test` (created if `SEED_ADMIN_PASSWORD` is set)
+- **Super Admin**: `superadmin@yourmate.test` (created if `SEED_SUPER_ADMIN_PASSWORD` is set)
+
+**Important**: These are non-production accounts. In a real deployment, use proper user registration and admin invites. Passwords are configured via environment variables (`SEED_CUSTOMER_PASSWORD`, `SEED_STAFF_PASSWORD`, etc.).
 
 ---
 
@@ -103,7 +110,7 @@ The seed creates accounts at `customer@yourMate.test`, `staff@yourmate.test`, an
 | `bun run build` | `Frontend/` | Production Next.js build |
 | `bun run lint` | `Backend/` or `Frontend/` | Type-check (`tsc --noEmit`) |
 | `bun run test` | either | Run unit tests (Vitest) |
-| `bun run seed` | `Backend/` | Load demo data |
+| `bun run seed` | `Backend/` | Load sample catalog + users |
 | `bunx prisma migrate deploy` | `Backend/` | Apply pending migrations |
 
 ---
@@ -180,7 +187,7 @@ Four tiers, each inheriting everything below it:
 
 Role escalation is Super-Admin-only, and the last active Super Admin cannot be demoted (prevents lockout).
 
-A fuller breakdown, including a capability matrix and what is deliberately not built, is in [role-access-map.html](role-access-map.html) and [docs/ROLE-ACCESS-PLAN.md](docs/ROLE-ACCESS-PLAN.md). API reference is in [docs/API.md](docs/API.md).
+A fuller breakdown, including a capability matrix and what is deliberately not built, is in [docs/ROLE-ACCESS-PLAN.md](docs/ROLE-ACCESS-PLAN.md). API reference is in [docs/API.md](docs/API.md).
 
 ---
 
@@ -202,8 +209,7 @@ A fuller breakdown, including a capability matrix and what is deliberately not b
 
 ## Known limitations
 
-- **Demo payments.** The default provider is simulated. A paid order does not mean money was collected.
-- **Demo banner** is shown on every storefront page.
+- **Simulated payments.** The default provider is simulated. A paid order does not mean money was collected.
 - **Static shipping.** Two fixed rates (standard $5.00, express $15.00), not live carrier quotes. No labels or tracking.
 - **No background workers.** Email is best-effort and inline.
 - **Storefront cart** does not persist across reloads.

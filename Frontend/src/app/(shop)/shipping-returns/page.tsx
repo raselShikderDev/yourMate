@@ -33,8 +33,8 @@ export default function ShippingPage() {
             </div>
           </dl>
           <p className="mt-3">
-            These are the rates the demo checkout uses. They are development values, not a live carrier
-            quote, and no tracking or label is generated.
+            These are the rates the storefront uses. They are flat rates, not a live carrier quote, and
+            no tracking or label is generated.
           </p>
         </section>
 
@@ -47,15 +47,15 @@ export default function ShippingPage() {
             terminal.
           </p>
           <p className="mt-3">
-            You can follow your own demo orders from the <strong>Account</strong> area once signed in.
+            You can follow your own orders from the <strong>Account</strong> area once signed in.
           </p>
         </section>
 
         <section aria-labelledby="returns-heading">
           <h2 id="returns-heading">Returns &amp; refunds</h2>
           <p>
-            Cancelling an order releases any reserved inventory, but this build does not issue a refund or
-            update a simulated payment record. A refund is a terminal status that staff can apply to a
+            Cancelling an order releases any reserved inventory, but this storefront does not issue a
+            refund or update a payment record. A refund is a terminal status that staff can apply to a
             completed order.
           </p>
           {/* TODO(returns): add the real return window, eligibility rules, and
@@ -67,11 +67,10 @@ export default function ShippingPage() {
         </section>
 
         <section aria-labelledby="demo-heading">
-          <h2 id="demo-heading">A note on this demo</h2>
+          <h2 id="demo-heading">A note on this storefront</h2>
           <p>
-            This is a development build. No payments are collected, no orders are placed, and nothing is
-            shipped. The values above describe how the software is designed to behave, not a live
-            fulfillment promise.
+            No payments are collected, no orders are placed, and nothing is shipped. The values above
+            describe how the software is designed to behave, not a live fulfillment promise.
           </p>
         </section>
       </div>
