@@ -92,6 +92,35 @@ and the Phase 0b audit.
 - **Tokens defined:** colours (warm berry accent `#8a1c3c` replacing indigo), type scale, spacing (4px base), radius (8/12/16), shadows, breakpoints, shared status map.
 - **Replaced the indigo primary `#4f46e5` with a warm berry accent** to remove the AI-aesthetic default.
 
+## Phase 2: Design system + storefront pages (IN PROGRESS)
+
+### Design tokens (globals.css)
+- Primary `#4f46e5` (indigo) → `#8a1c3c` (warm berry); hover `#6f1830`; light/dark variants.
+- Radius `0.75rem` → `0.625rem` (10px) with a 8/10/14/18px scale (moderate, not full-pill).
+- Warm neutral base: `--bg #fafafa`, `--surface #ffffff`, border `#e4e4e7`.
+- Dark mode tokens mirrored.
+
+### New shadcn-style UI components (components/ui/)
+Created `button.tsx` (variants: default/secondary/ghost/destructive/outline/link, sizes), `card.tsx` (Card/Header/Title/Description/Content/Footer), `badge.tsx` (shared tone map), `input.tsx`, `label.tsx`, `select.tsx`, `table.tsx` (responsive, mobile card layout). Added `lib/utils.ts` (`cn`).
+
+### Shared components restyled
+- `empty-state.tsx`: action buttons `rounded-full` → `rounded-md`; removed translate-y hover (subtle).
+- `status-badge.tsx`: now delegates to the new `Badge` (shared tone map).
+- `skeletons.tsx`: `rounded-2xl` → consistent radius.
+
+### Storefront pages restyled
+- `storefront-header.tsx`: **added mobile hamburger menu** (was missing); desktop nav unchanged; buttons to moderate radius.
+- `(shop)/page.tsx`: added **3-item trust strip** (free shipping, easy returns, secure checkout); hero image `rounded-3xl` → `rounded-2xl`.
+- `(shop)/products/page.tsx`: product grid uses **skeleton** while loading (was text); inputs `rounded-xl` → `rounded-md`.
+- `(shop)/products/[slug]/page.tsx`: added **breadcrumbs**; product image 4:3 → **1:1** (aspect-square); radius to moderate.
+- `(shop)/cart/page.tsx`: cart cards/summary `rounded-2xl`/`rounded-xl` → `rounded-lg`/`rounded-md`.
+
+### Verified in browser (Playwright)
+- Home: primary button `rgb(138,28,60)`, 10px radius, 3-item trust strip, no horizontal overflow at 1440px.
+- Products: mobile **hamburger** present + opens/closes; no horizontal overflow at 390px.
+- Product detail: breadcrumbs "Home / Products / Angle Wall Light", 1:1 image, berry primary, no overflow at 1440px.
+- `tsc --noEmit` passes (no type errors).
+
 ## Native Dialog Inventory (Phase X)
 
 Every `alert()`, `confirm()`, and `prompt()` in `Frontend/src` must be replaced with a designed, accessible modal. Below is the inventory of native dialogs found. No code changes will be made until this is fully documented.

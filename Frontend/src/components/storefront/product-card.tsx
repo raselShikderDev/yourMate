@@ -2,7 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import type { CatalogProductDto } from "@/features/catalog/types";
 import { formatMoney } from "@/lib/money";
-import { StatusBadge } from "../shared/status-badge";
+import { Badge } from "../ui/badge";
 import { ProductArt } from "./product-art";
 
 export function ProductCard({ product }: { product: CatalogProductDto }) {
@@ -10,17 +10,17 @@ export function ProductCard({ product }: { product: CatalogProductDto }) {
   return (
     <Link
       href={`/products/${encodeURIComponent(product.slug)}`}
-      className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground transition duration-200 hover:-translate-y-0.5 hover:shadow-(--shadow)"
+      className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-(--shadow)"
     >
-      <div className="relative aspect-4/3 overflow-hidden bg-accent">
+      <div className="relative aspect-square overflow-hidden bg-accent">
         <ProductArt
           subject={`${product.name} ${product.category.name}`}
           className="size-full transition-transform duration-300 group-hover:scale-105"
         />
         <div className="absolute top-3 left-3">
-          <StatusBadge tone={product.available > 0 ? "neutral" : "warning"}>
+          <Badge tone={product.available > 0 ? "neutral" : "warning"}>
             {product.available > 0 ? "In stock" : "Out of stock"}
-          </StatusBadge>
+          </Badge>
         </div>
       </div>
       <div className="flex flex-1 flex-col p-4">
