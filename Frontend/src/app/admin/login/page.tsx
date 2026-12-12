@@ -193,7 +193,7 @@ export default function AdminLoginPage() {
               </form>
 
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                A seeded staff account is available for demo purposes:{" "}
+                A seeded staff account is available:{" "}
                 <span className="font-semibold">staff@yourmate.test</span>.
               </p>
             </>

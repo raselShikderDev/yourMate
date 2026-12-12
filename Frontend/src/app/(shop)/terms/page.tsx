@@ -20,7 +20,7 @@ export default function TermsPage() {
           <h2 id="accept-heading">Using this site</h2>
           <p>
             yourMate is a storefront served with seeded sample data so the software can be reviewed and
-            tested. By using it you agree to treat it as the demonstration it is. You may browse, add items
+            tested. By using it you agree to treat it as a storefront under review. You may browse, add items
             to a cart, and walk through checkout.
           </p>
         </section>
@@ -38,7 +38,7 @@ export default function TermsPage() {
           <h2 id="accuracy-heading">Content and accuracy</h2>
           <p>
             Product names, descriptions, prices, and reviews are sample content. Product illustrations are
-            decorative collection artwork, not photographs. Prices are shown in a demo currency and do not
+            decorative collection artwork, not photographs. Prices are shown in a sample currency and do not
             constitute an offer to sell at that price.
           </p>
         </section>

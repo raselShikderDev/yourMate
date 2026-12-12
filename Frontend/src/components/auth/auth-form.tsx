@@ -288,7 +288,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
 
         <p className="mt-5 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground">
           <LockKeyhole size={14} aria-hidden="true" />
-          Authentication is simulated in this environment, so no real accounts or data are persisted.
+          Sign-in uses seeded sample accounts. No real accounts are created, and account data is not persisted across reloads.
         </p>
       </div>
     </main>

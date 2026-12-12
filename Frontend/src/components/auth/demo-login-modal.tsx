@@ -12,7 +12,7 @@ function errorDetail(value: unknown): string {
   if (typeof value === "object" && value !== null && "detail" in value && typeof value.detail === "string") {
     return value.detail;
   }
-  return "We couldn’t start the demo. Please try again.";
+  return "We couldn’t start the sample sign-in. Please try again.";
 }
 
 const roleCards: { role: DemoRole; title: string; subtitle: string; Icon: typeof ShoppingBag }[] = [
