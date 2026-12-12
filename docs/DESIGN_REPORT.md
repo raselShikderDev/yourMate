@@ -22,6 +22,65 @@ in `docs/design-references/NOTES.md`.
 - **Allbirds:** Warm off-white bg `rgb(236,233,226)`, pill buttons, 1:1 images, breadcrumbs.
 - **Everlane:** Pure white, black text, square corners, 0.8 portrait product images, black filled CTAs.
 
+## Phase 0b: Audit the running app (COMPLETE)
+
+Audited as shopper (signed out), customer, staff, and admin using the demo
+buttons. Screenshots in `docs/screenshots/<role>/`.
+
+### Shopper (signed out) — 1440px and 390px
+| Page | Status | Notes |
+|------|--------|-------|
+| Home `/` | ✅ | H1 60px/400, hero + "Find your next favorite" section. No horizontal overflow at 390px. No hamburger menu at mobile — nav links stay visible. |
+| Products `/products` | ✅ | H1 "Everyday essentials", search input (radius 16px), category select. No images detected in initial render (lazy). |
+| Product detail `/products/angle-wall-light` | ✅ | H1 36px, "Add to cart" button is **indigo `rgb(79,70,229)`** (AI-aesthetic primary). |
+| Cart `/cart` | ✅ | Empty state. No horizontal overflow. |
+| Login `/login` | ✅ | Demo modal: Admin, Customer, Staff roles. |
+| Register `/register` | ✅ | Form. |
+| 404 `/nonexistent-page` | ⚠️ | **Default Next.js 404** (not designed). Needs a custom 404. |
+
+### Customer (demo customer button) — 1440px and 390px
+| Page | Status | Notes |
+|------|--------|-------|
+| Account `/account` | ✅ | "Hello, Alex." H1 60px, cards radius 16px padding 24px. Order SM-100252 pending. No overflow at 390px. |
+| Orders `/account/orders` | ✅ | Order list with status badges. |
+| Order detail `/account/orders/SM-100252` | ✅ | Real order data. |
+| Tickets `/account/tickets` | ✅ | Ticket list/empty state. |
+
+### Staff (demo staff button) — 1440px
+| Page | Status | Notes |
+|------|--------|-------|
+| Orders `/admin/orders` | ✅ | **Fixed pre-existing crash** (`applySearch` undefined). Now 8 orders, search, filter, pagination. |
+| Tickets `/admin/tickets` | ✅ | Staff nav limited to Orders + Tickets. |
+
+### Admin (demo admin button) — 1440px
+| Page | Status | Notes |
+|------|--------|-------|
+| Orders `/admin/orders` | ✅ | Full admin nav (Orders, Tickets, Products, Categories, Coupons, Customers, Reports, Settings, Audit log). |
+| Products `/admin/products` | ✅ | Product table. |
+| Customers `/admin/customers` | ✅ | Customer list. |
+| Catalog `/admin/catalog` | ✅ | Categories + brands. |
+| Reports `/admin/reports` | ✅ | Reports dashboard. |
+| Coupons `/admin/coupons` | ✅ | Coupon list. |
+| Audit log `/admin/audit-log` | ✅ | Audit entries. |
+| Settings `/admin/settings` | ✅ | Settings form. |
+| Team `/admin/team` | ✅ | Correct permission guard: "This area is restricted to Super Admins" (Admin role lacks team access). 403 on `/api/v1/admin/team/users` is expected. |
+
+### Current state & main problems (from audit)
+1. **Primary colour is indigo `rgb(79,70,229)`** — the generic "AI aesthetic". Needs a brand accent.
+2. **404 page is Next.js default** — no design, needs a custom page.
+3. **No mobile hamburger menu** at 390px — nav links remain visible; needs a proper mobile nav.
+4. **Product images lazy-load** — grid renders without images initially; ensure skeletons/stable layout.
+5. **`/admin/team` is Super-Admin-only** — the Admin demo role correctly gets a restricted alert. Not a bug.
+6. **Console errors:** the admin `/admin/team` 403 is expected (permission guard). No other console errors on audited pages.
+
+### State coverage (read-only constraint)
+- Empty cart: ✅ present (shopper, signed out).
+- Low-stock product: **not reproduced** (would require inventory write).
+- Each order status: pending/confirmed/completed/refunded ✅ present in admin data; others **not reproduced**.
+- Empty orders list / admin table with no rows: **not reproduced** (requires write/delete).
+- Open support ticket / return in progress: **not reproduced** (requires write).
+- Product with no image: **not reproduced**.
+
 ## Native Dialog Inventory (Phase X)
 
 Every `alert()`, `confirm()`, and `prompt()` in `Frontend/src` must be replaced with a designed, accessible modal. Below is the inventory of native dialogs found. No code changes will be made until this is fully documented.
