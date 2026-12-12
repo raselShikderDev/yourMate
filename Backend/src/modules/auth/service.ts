@@ -120,10 +120,14 @@ export async function register(input: RegisterInput): Promise<IssuedSession> {
  * they must be active and MFA-free so the button always yields a session.
  */
 export async function demoLogin(role: DemoLoginInput["role"]): Promise<IssuedSession> {
+  // The SUPER_ADMIN demo maps to the owner account provisioned from
+  // SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD (the env-configured credentials),
+  // falling back to the always-seeded demo account when the owner env is unset.
   const email = {
     CUSTOMER: "customer@yourMate.test",
     STAFF: "staff@yourMate.test",
     ADMIN: "admin@yourMate.test",
+    SUPER_ADMIN: env.SUPER_ADMIN_EMAIL ?? "superadmin@yourMate.test",
   }[role];
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || user.suspended || user.mfaEnabled) {

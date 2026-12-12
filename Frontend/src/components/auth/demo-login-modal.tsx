@@ -1,6 +1,6 @@
 "use client";
 
-import { PackageCheck, ShoppingBag, ShieldCheck, X } from "lucide-react";
+import { PackageCheck, ShieldCheck, ShoppingBag, UserCog, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signInDemo } from "@/features/auth/slice";
@@ -16,6 +16,12 @@ function errorDetail(value: unknown): string {
 }
 
 const roleCards: { role: DemoRole; title: string; subtitle: string; Icon: typeof ShoppingBag }[] = [
+  {
+    role: "SUPER_ADMIN",
+    title: "Super Admin",
+    subtitle: "Full access including team and role management.",
+    Icon: UserCog,
+  },
   {
     role: "ADMIN",
     title: "Admin",
