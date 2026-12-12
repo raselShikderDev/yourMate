@@ -21,16 +21,12 @@ export default function AdminCategoriesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // category form
+  // category form (slug is derived from the name — no manual slug input)
   const [catName, setCatName] = useState("");
-  const [catSlug, setCatSlug] = useState("");
-  const [catSlugTouched, setCatSlugTouched] = useState(false);
   const [catParent, setCatParent] = useState("");
 
-  // brand form
+  // brand form (slug is derived from the name — no manual slug input)
   const [brandName, setBrandName] = useState("");
-  const [brandSlug, setBrandSlug] = useState("");
-  const [brandSlugTouched, setBrandSlugTouched] = useState(false);
 
   const [busy, setBusy] = useState(false);
 
@@ -62,7 +58,7 @@ export default function AdminCategoriesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: catName.trim(),
-          slug: (catSlugTouched ? catSlug : slugify(catName)).trim(),
+          slug: slugify(catName),
           ...(catParent ? { parentId: catParent } : {}),
         }),
       });
@@ -70,7 +66,7 @@ export default function AdminCategoriesPage() {
         const problem = await response.json().catch(() => null);
         throw new Error(problem?.detail ?? "Couldn't create the category.");
       }
-      setCatName(""); setCatSlug(""); setCatSlugTouched(false); setCatParent("");
+      setCatName(""); setCatParent("");
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Couldn't create the category.");
@@ -86,13 +82,13 @@ export default function AdminCategoriesPage() {
       const response = await fetch("/api/v1/admin/catalog/brands", {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: brandName.trim(), slug: (brandSlugTouched ? brandSlug : slugify(brandName)).trim() }),
+        body: JSON.stringify({ name: brandName.trim(), slug: slugify(brandName) }),
       });
       if (!response.ok) {
         const problem = await response.json().catch(() => null);
         throw new Error(problem?.detail ?? "Couldn't create the brand.");
       }
-      setBrandName(""); setBrandSlug(""); setBrandSlugTouched(false);
+      setBrandName("");
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Couldn't create the brand.");
@@ -109,7 +105,7 @@ export default function AdminCategoriesPage() {
       const response = await fetch(`/api/v1/admin/catalog/categories/${id}`, {
         method: "PATCH", credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim() }),
+        body: JSON.stringify({ name: name.trim(), slug: slugify(name) }),
       });
       if (!response.ok) {
         const problem = await response.json().catch(() => null);
@@ -131,7 +127,7 @@ export default function AdminCategoriesPage() {
       const response = await fetch(`/api/v1/admin/catalog/brands/${id}`, {
         method: "PATCH", credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim() }),
+        body: JSON.stringify({ name: name.trim(), slug: slugify(name) }),
       });
       if (!response.ok) {
         const problem = await response.json().catch(() => null);
@@ -174,8 +170,10 @@ export default function AdminCategoriesPage() {
             </ul>
             <form onSubmit={createCategory} className="space-y-3 border-t border-border pt-4">
               <h3 className="text-sm font-semibold">Add category</h3>
-              <label className={labelClass}>Name<input className={fieldClass} value={catName} required onChange={(e) => { setCatName(e.target.value); if (!catSlugTouched) setCatSlug(slugify(e.target.value)); }} /></label>
-              <label className={labelClass}>Slug<input className={fieldClass} value={catSlug} required onChange={(e) => { setCatSlugTouched(true); setCatSlug(e.target.value); }} /></label>
+              <label className={labelClass}>Name<input className={fieldClass} value={catName} required onChange={(e) => setCatName(e.target.value)} /></label>
+              {catName.trim() && (
+                <p className="text-xs text-muted-foreground">Slug: <span className="font-mono">{slugify(catName)}</span></p>
+              )}
               <label className={labelClass}>Parent (optional)
                 <select className={fieldClass} value={catParent} onChange={(e) => setCatParent(e.target.value)}>
                   <option value="">None</option>
@@ -201,8 +199,10 @@ export default function AdminCategoriesPage() {
             </ul>
             <form onSubmit={createBrand} className="space-y-3 border-t border-border pt-4">
               <h3 className="text-sm font-semibold">Add brand</h3>
-              <label className={labelClass}>Name<input className={fieldClass} value={brandName} required onChange={(e) => { setBrandName(e.target.value); if (!brandSlugTouched) setBrandSlug(slugify(e.target.value)); }} /></label>
-              <label className={labelClass}>Slug<input className={fieldClass} value={brandSlug} required onChange={(e) => { setBrandSlugTouched(true); setBrandSlug(e.target.value); }} /></label>
+              <label className={labelClass}>Name<input className={fieldClass} value={brandName} required onChange={(e) => setBrandName(e.target.value)} /></label>
+              {brandName.trim() && (
+                <p className="text-xs text-muted-foreground">Slug: <span className="font-mono">{slugify(brandName)}</span></p>
+              )}
               <button type="submit" className={actionClass} disabled={busy}>Add brand</button>
             </form>
           </section>
