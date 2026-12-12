@@ -72,6 +72,11 @@ export default function AdminOrdersPage() {
   const page = data?.page ?? query.page ?? 1;
   const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
+  function applySearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setQuery((previous) => ({ ...previous, q: search.trim() || undefined, page: 1 }));
+  }
+
   return (
     <>
       <PageHeader
