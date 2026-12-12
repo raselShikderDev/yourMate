@@ -19,6 +19,12 @@ const envSchema = z.object({
   // the seed creates those accounts only when their passwords are provided.
   SEED_ADMIN_PASSWORD: z.string().min(12, "SEED_ADMIN_PASSWORD must be at least 12 characters").optional(),
   SEED_SUPER_ADMIN_PASSWORD: z.string().min(12, "SEED_SUPER_ADMIN_PASSWORD must be at least 12 characters").optional(),
+  // Real super-admin owner credentials. When set, the seed provisions the
+  // SUPER_ADMIN account with this email + password so the owner can sign in via
+  // the normal password path. The demo (one-click) admin is always seeded
+  // automatically with an unknown password hash.
+  SUPER_ADMIN_EMAIL: z.string().email("SUPER_ADMIN_EMAIL must be a valid email address").optional(),
+  SUPER_ADMIN_PASSWORD: z.string().min(12, "SUPER_ADMIN_PASSWORD must be at least 12 characters").optional(),
   SIMULATED_PAYMENT_MODE: z.enum(["auto_paid", "auto_fail"]).default("auto_paid"),
   // Real payment gateway. When PAYMENT_PROVIDER is "stripe" and a secret key
   // is present, checkout charges through Stripe; otherwise the simulated
