@@ -81,6 +81,17 @@ buttons. Screenshots in `docs/screenshots/<role>/`.
 - Open support ticket / return in progress: **not reproduced** (requires write).
 - Product with no image: **not reproduced**.
 
+## Phase 1: Design direction (COMPLETE)
+
+Synthesized into `docs/DESIGN_DIRECTION.md` from `docs/design-references/NOTES.md`
+and the Phase 0b audit.
+
+- **Style summary (5 bullets):** clean/calm/trustworthy single-retailer; flat colour with one warm accent; product-photography-led 1:1 cards; moderate rounded corners (admin denser); WCAG 2.2 AA.
+- **Adopted patterns:** product-card anatomy (Apple/Allbirds); one warm accent + neutral base (Allbirds); breadcrumbs (Allbirds).
+- **Avoided patterns:** indigo/purple primary (current); gradients/3D/WebGL; square-corner + uppercase CTAs (Everlane).
+- **Tokens defined:** colours (warm berry accent `#8a1c3c` replacing indigo), type scale, spacing (4px base), radius (8/12/16), shadows, breakpoints, shared status map.
+- **Replaced the indigo primary `#4f46e5` with a warm berry accent** to remove the AI-aesthetic default.
+
 ## Native Dialog Inventory (Phase X)
 
 Every `alert()`, `confirm()`, and `prompt()` in `Frontend/src` must be replaced with a designed, accessible modal. Below is the inventory of native dialogs found. No code changes will be made until this is fully documented.
