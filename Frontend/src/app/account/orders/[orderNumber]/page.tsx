@@ -105,7 +105,7 @@ export default function AccountOrderDetailPage() {
             <ul className="space-y-2">
               {order.items.map((item) => (
                 <li
-                  key={item.id}
+                  key={`${item.variantId ?? "item"}-${item.sku}`}
                   className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background p-4"
                 >
                   <div className="min-w-0 flex-1">
