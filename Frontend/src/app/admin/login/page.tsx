@@ -193,9 +193,8 @@ export default function AdminLoginPage() {
               </form>
 
               <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-                Demo mode accepts the seeded staff account{" "}
-                <span className="font-semibold">staff@yourmate.test</span>. This is
-                not production authentication.
+                A seeded staff account is available for demo purposes:{" "}
+                <span className="font-semibold">staff@yourmate.test</span>.
               </p>
             </>
           )}

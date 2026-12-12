@@ -265,7 +265,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
                 className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border bg-background px-5 text-sm font-semibold text-foreground transition hover:bg-accent/5 active:scale-[0.98]"
               >
                 <Sparkles size={16} aria-hidden="true" />
-                Try a demo account
+                Use a sample account
               </button>
             )}
           </form>
@@ -288,7 +288,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" | "staff" }) {
 
         <p className="mt-5 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground">
           <LockKeyhole size={14} aria-hidden="true" />
-          Demo authentication is simulated in this build.
+          Authentication is simulated in this environment, so no real accounts or data are persisted.
         </p>
       </div>
     </main>

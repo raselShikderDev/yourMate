@@ -75,10 +75,10 @@ export function DemoLoginModal({ open, onClose }: { open: boolean; onClose: () =
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="demo-login-title" className="font-display text-2xl tracking-tight">
-              Try a demo account
+              Use a sample account
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Pick a role to explore yourMate instantly. No password needed.
+              Explore yourMate with a sample account. No password needed.
             </p>
           </div>
           <button
@@ -94,6 +94,8 @@ export function DemoLoginModal({ open, onClose }: { open: boolean; onClose: () =
         {error && (
           <p role="alert" className="mt-4 rounded-xl border border-destructive/40 p-3 text-sm text-destructive">
             {error}
+            <br />
+            No data is persisted after this session.
           </p>
         )}
 

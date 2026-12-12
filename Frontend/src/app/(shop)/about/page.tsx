@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/shared/page-header";
 
 export const metadata: Metadata = {
   title: "About",
-  description: "What yourMate is, how it is built, and what this storefront demo does and does not do.",
+  description: "What yourMate is, how it is built, and what this storefront does and does not do.",
 };
 
 export default function AboutPage() {
@@ -18,25 +18,25 @@ export default function AboutPage() {
       <div className="flex flex-col gap-6 text-base leading-relaxed text-muted-foreground [&_h2]:text-2xl [&_h2]:font-display [&_h2]:tracking-tight [&_h2]:text-foreground [&_p]:max-w-2xl">
         <h2>What this is</h2>
         <p>
-          yourMate is a single-retailer storefront built as a development project. It is structured as a
-          Bun monorepo: an Express API backed by PostgreSQL and Redis, and a Next.js storefront in front
-          of it. This About page, like the rest of the shop, runs on that same storefront.
+          yourMate is a single-retailer storefront. It is structured as a Bun monorepo: an Express API
+          backed by PostgreSQL and Redis, and a Next.js storefront in front of it. This About page, like
+          the rest of the shop, runs on that same storefront.
         </p>
         <p>
           The collection is intentionally small — lighting, audio, workspace, and everyday pieces chosen
           to be useful in more than one place.
         </p>
 
-        <h2>What this build does not do</h2>
+        <h2>What this storefront does not do</h2>
         <p>
-          This is a development build, not a production storefront. It does not collect payments, place
-          real orders, persist data across reloads, or authenticate real customers. Checkout is simulated,
-          and an order marked “paid” does not mean money was collected. The banner at the top of every
-          page calls this out so it is never a surprise.
+          yourMate runs on the same stack as a production store, but it is served with seeded sample data.
+          It does not collect payments, place real orders, persist data across reloads, or authenticate
+          real customers. Checkout completes without collecting payment, and an order marked “paid” does
+          not mean money was collected.
         </p>
         <p>
           Product illustrations are decorative collection artwork, not product photographs. Product
-          reviews are fixture content shown for demonstration.
+          reviews are sample content.
         </p>
 
         <h2>Under the hood</h2>
