@@ -1,6 +1,6 @@
 "use client";
 
-import { PackageCheck, ShoppingBag, X } from "lucide-react";
+import { PackageCheck, ShoppingBag, ShieldCheck, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signInDemo } from "@/features/auth/slice";
@@ -16,6 +16,12 @@ function errorDetail(value: unknown): string {
 }
 
 const roleCards: { role: DemoRole; title: string; subtitle: string; Icon: typeof ShoppingBag }[] = [
+  {
+    role: "ADMIN",
+    title: "Admin",
+    subtitle: "Access the admin dashboard for order management.",
+    Icon: ShieldCheck,
+  },
   {
     role: "CUSTOMER",
     title: "Customer",
@@ -54,7 +60,7 @@ export function DemoLoginModal({ open, onClose }: { open: boolean; onClose: () =
     setPending(role);
     try {
       await dispatch(signInDemo(role)).unwrap();
-      router.replace(role === "STAFF" ? "/admin" : "/account");
+      router.replace(role === "CUSTOMER" ? "/account" : "/admin");
     } catch (err) {
       setError(errorDetail(err));
       setPending(null);

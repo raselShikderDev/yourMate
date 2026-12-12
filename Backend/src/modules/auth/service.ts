@@ -120,7 +120,11 @@ export async function register(input: RegisterInput): Promise<IssuedSession> {
  * they must be active and MFA-free so the button always yields a session.
  */
 export async function demoLogin(role: DemoLoginInput["role"]): Promise<IssuedSession> {
-  const email = role === "CUSTOMER" ? "customer@yourMate.test" : "staff@yourMate.test";
+  const email = {
+    CUSTOMER: "customer@yourMate.test",
+    STAFF: "staff@yourMate.test",
+    ADMIN: "admin@yourMate.test",
+  }[role];
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || user.suspended || user.mfaEnabled) {
     throw new NotFoundError("Demo account not available");
