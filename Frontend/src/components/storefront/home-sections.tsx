@@ -3,16 +3,17 @@
 import useSWR from "swr";
 import { listCategories, listProducts } from "@/features/catalog/api";
 import { CategoriesGrid } from "@/components/storefront/categories-grid";
-import { CustomerReviews } from "@/components/storefront/customer-reviews";
+import { CustomerReviews, type ReviewDto } from "@/components/storefront/customer-reviews";
 import { FeaturedProducts } from "@/components/storefront/featured-products";
 import { HowItWorks } from "@/components/storefront/how-it-works";
 import { NewsletterSignup } from "@/components/storefront/newsletter-signup";
 import { PopularBrands } from "@/components/storefront/popular-brands";
 import { ProductGridSkeleton } from "@/components/shared/skeletons";
+import { EmptyState, actionClass } from "@/components/shared/empty-state";
 
 // The app has no reviews list endpoint for the home page, so we provide a small,
-// deterministic set here. The shape matches CustomerReviews' local ReviewDto.
-const sampleReviews = [
+// deterministic set here. The shape matches CustomerReviews' ReviewDto.
+const sampleReviews: ReviewDto[] = [
   {
     id: "review-1",
     authorName: "Priya",
@@ -42,6 +43,31 @@ const sampleReviews = [
 export function HomeSections() {
   const categories = useSWR("store-categories", listCategories);
   const featured = useSWR("store-featured", () => listProducts({ pageSize: 6 }));
+
+  const isError = Boolean(categories.error || featured.error);
+
+  if (isError) {
+    return (
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <EmptyState
+          title="Couldn’t load storefront sections"
+          description="Please try again."
+          variant="error"
+          action={
+            <button
+              className={actionClass}
+              onClick={() => {
+                void categories.mutate();
+                void featured.mutate();
+              }}
+            >
+              Retry
+            </button>
+          }
+        />
+      </section>
+    );
+  }
 
   return (
     <>

@@ -2,7 +2,7 @@ import { Star } from "lucide-react";
 
 // Local review shape for the home-page section. The reviews feature DTO has a
 // different shape (no authorName/comment/productName), so we define it here.
-type ReviewDto = {
+export type ReviewDto = {
   id: string;
   authorName: string;
   rating: number; // 1-5
