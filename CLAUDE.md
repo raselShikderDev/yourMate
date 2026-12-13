@@ -100,7 +100,11 @@ running first. Open http://localhost:3000.
 
 ### Frontend Pages
 
-- Storefront: Home, product listing, product detail
+- Storefront: Home (hero, trust strip, categories grid, featured products,
+  how-it-works, customer reviews, popular brands, newsletter signup),
+  product listing, product detail
+- Offers: Public deals page (`/offers`) with filtering, sorting, and a
+  countdown; deals are derived client-side from the real catalog
 - Cart: Shopping cart management
 - Checkout: Multi-step checkout flow
 - Auth: Login and registration
