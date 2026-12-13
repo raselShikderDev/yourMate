@@ -47,12 +47,23 @@ export function DemoLoginModal({ open, onClose }: { open: boolean; onClose: () =
       setError(errorDetail(err));
       setPending(null);
       setConfirming(null);
+      // Re-open the role picker so the user can retry or pick another role.
+      dialogRef.current?.showModal();
     }
   }
 
   // A role card click opens the confirmation modal; only a confirm there signs in.
+  // Close the native <dialog> so the confirm modal (a fixed overlay) is not
+  // hidden underneath the top-layer dialog.
   function handleRoleClick(card: DemoRoleCard) {
     setConfirming(card);
+    dialogRef.current?.close();
+  }
+
+  function handleConfirmClose() {
+    setConfirming(null);
+    // Re-open the role picker only if we are not in the middle of signing in.
+    if (pending === null) dialogRef.current?.showModal();
   }
 
   async function handleConfirm() {
@@ -136,7 +147,7 @@ export function DemoLoginModal({ open, onClose }: { open: boolean; onClose: () =
 
       <DemoRoleConfirmModal
         role={confirming}
-        onClose={() => setConfirming(null)}
+        onClose={handleConfirmClose}
         onConfirm={() => void handleConfirm()}
         loading={pending !== null}
       />

@@ -104,7 +104,8 @@ running first. Open http://localhost:3000.
   how-it-works, customer reviews, popular brands, newsletter signup),
   product listing, product detail
 - Offers: Public deals page (`/offers`) with filtering, sorting, and a
-  countdown; deals are derived client-side from the real catalog
+  countdown; deals are set by admins per product (`offerPercent`,
+  `offerLabel`, `offerEndsAt`) and served from the backend catalog
 - Cart: Shopping cart management
 - Checkout: Multi-step checkout flow
 - Auth: Login and registration

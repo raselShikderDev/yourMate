@@ -13,6 +13,9 @@ function product(id: string, slug: string, name: string, categorySlug: string, c
     currency: "USD",
     priceFromCents,
     available: 5,
+    offerPercent: null,
+    offerLabel: null,
+    offerEndsAt: null,
     variants: [],
   };
 }
