@@ -124,6 +124,7 @@ export async function demoLogin(role: DemoLoginInput["role"]): Promise<IssuedSes
     CUSTOMER: "customer@yourMate.test",
     STAFF: "staff@yourMate.test",
     ADMIN: "admin@yourMate.test",
+    SUPER_ADMIN: "superadmin@yourMate.test",
   }[role];
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || user.suspended || user.mfaEnabled) {

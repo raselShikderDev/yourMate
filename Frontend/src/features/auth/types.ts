@@ -27,7 +27,7 @@ export type LoginInput = {
 };
 
 /** Role to assume for a one-click demo sign-in. */
-export type DemoRole = "CUSTOMER" | "STAFF" | "ADMIN";
+export type DemoRole = "CUSTOMER" | "STAFF" | "ADMIN" | "SUPER_ADMIN";
 
 export type RegisterInput = {
   email: string;
