@@ -1,68 +1,80 @@
-# yourMate
+# yourMate — Production-Grade E-commerce Platform
 
-yourMate is a single-retailer e-commerce platform with a customer-facing storefront and a role-based back-office admin area. A shopper browses products, fills a cart, checks out, and tracks orders. Staff process orders and support tickets. Admins manage the catalog, coupons, customers, reports, and store settings. Super Admins manage team members and roles.
+This is the single canonical reference for engineers, deployers, and reviewers. It
+covers architecture, from-scratch local setup, production deployment, environment
+configuration, security model, role/access model, testing, and honest known
+limitations. Keep this file updated whenever the system changes.
 
-The default payment provider is **simulated** (no real money moves); configure `PAYMENT_PROVIDER=stripe` and `STRIPE_SECRET_KEY` for real payments. Checkout is honest about this — a paid order does not mean money was collected unless Stripe is configured.
+## Project overview
 
----
+`yourMate` is a single-retailer e-commerce platform architected as a Bun
+monorepo with:
 
-## What problem it solves
+- **Backend**: Express 5 REST API with Prisma ORM, PostgreSQL 16 (via Neon), and
+  Redis
+- **Frontend**: Next.js App Router with React 19, Redux Toolkit, shadcn/ui, and
+  Tailwind CSS
+- **Hosting target**: Vercel (no Docker in production)
+- **Runtime**: Bun (the only JavaScript runtime used; never npm)
 
-Most e-commerce starter kits stop at a storefront. yourMate is a complete, role-aware retail system in one place:
+## Prerequisites
 
-- A **real API** with a database, not a mock. Products, orders, inventory, coupons, and users are stored in PostgreSQL.
-- **Four access tiers** so a seasonal support hire can ship orders without being able to delete products, change prices, or assign roles.
-- **Auditable admin actions.** Every privileged change (role changes, inventory adjustments, settings edits) writes a row to an audit log.
-- **Safe inventory.** Stock is reserved at checkout and only committed when an order is confirmed. Cancelling releases the reservation. Adjustments write a ledger so stock history is traceable.
-- **Safe catalog deletes.** Products are archived, never hard-deleted, so past orders still reference valid products.
+- [Bun](https://bun.sh/) v1.1 or newer
+- Docker (to run PostgreSQL and Redis locally), **or** a hosted Postgres/Redis you
+  can point at (production uses Neon DB)
 
----
+## 1. Get the database and cache running
 
-## Quick Start
-
-### Prerequisites
-
-- [Bun](https://bun.sh/) v1.1 or newer — the only JavaScript runtime used. Never npm.
-- Docker (to run PostgreSQL and Redis), **or** a hosted Postgres/Redis you can point at.
-
-### 1. Get the database and cache running
-
-The Docker Compose file for local development is currently saved as
-`not.compose.dev.yml.saved` (it is disabled). To use it, rename it first:
+The local development compose file is disabled and must be renamed first:
 
 ```bash
 mv not.compose.dev.yml.saved compose.dev.yml
-docker compose -f compose.dev.yml up -d
+docker compose up -d
 ```
 
-That starts PostgreSQL (user `yourMate`, db `yourMate_dev`) and Redis. If you already run Postgres/Redis another way, skip this and point the env at them instead.
+That starts PostgreSQL (user `yourMate`, db `yourMate_dev`) and Redis. If you
+already run Postgres/Redis another way, skip this and point the env at them
+instead.
 
-### 2. Configure the backend
+### Production (Vercel)
+
+- Database: **Neon** (postgres://ep generically; no local Docker needed)
+- Cache: provided by Vercel or an external Redis service
+- No local Docker is required in production
+
+## 2. Configure the backend
 
 ```bash
 cd Backend
 cp .env.example .env
 ```
 
-Open `Backend/.env` and set these. Generate real secrets — never ship the example values.
+Open `Backend/.env` and set these. Generate real secrets — never ship the
+example values.
 
-| Variable | What it is |
-|---|---|
-| `NEON_DATABASE_URL` or `DATABASE_URL` | Postgres connection string (required) |
-| `DATABASE_URL_UNPOOLED` | Direct (unpooled) URL for migrations and the seed |
-| `REDIS_URL` | Redis connection string (required) |
-| `JWT_SECRET` | Signs access tokens (min 32 chars) |
-| `REFRESH_SECRET` | Signs refresh-token sessions (min 32 chars) |
-| `CSRF_SECRET` | Signs CSRF tokens (min 32 chars) |
-| `SEED_CUSTOMER_PASSWORD` | Password for the seeded customer (min 12 chars) |
-| `SEED_STAFF_PASSWORD` | Password for the seeded staff user (min 12 chars) |
-| `SUPER_ADMIN_EMAIL` | Email for the super-admin owner account (seeded once) |
-| `SUPER_ADMIN_PASSWORD` | Password for the super-admin owner account (min 12 chars) |
-| `PAYMENT_PROVIDER` | `simulated` (default) or `stripe` |
-| `STRIPE_SECRET_KEY` | Required if `PAYMENT_PROVIDER=stripe` |
-| `SMTP_HOST`, `MAIL_FROM` | Optional; enables real email, otherwise logs to console |
+| Variable | What it is | Required? |
+|---|---|---|
+| `NEON_DATABASE_URL` or `DATABASE_URL` | Postgres connection string | yes |
+| `DATABASE_URL_UNPOOLED` | Direct (unpooled) URL for migrations and the seed | yes |
+| `REDIS_URL` | Redis connection string | yes |
+| `JWT_SECRET` | Signs access tokens (min 32 chars) | yes |
+| `REFRESH_SECRET` | Signs refresh-token sessions (min 32 chars) | yes |
+| `CSRF_SECRET` | Signs CSRF tokens (min 32 chars) | yes |
+| `SEED_CUSTOMER_PASSWORD` | Password for the seeded customer (min 12 chars) | yes |
+| `SEED_STAFF_PASSWORD` | Password for the seeded staff user (min 12 chars) | yes |
+| `SUPER_ADMIN_EMAIL` | Email for the super-admin owner account (seeded once) | optional |
+| `SUPER_ADMIN_PASSWORD` | Password for the super-admin owner account (min 12 chars) | optional |
+| `PAYMENT_PROVIDER` | `simulated` (default) or `stripe` | yes |
+| `STRIPE_SECRET_KEY` | Required if `PAYMENT_PROVIDER=stripe` | conditional |
+| `SMTP_HOST`, `MAIL_FROM` | Optional; enables real email, otherwise logs to console | optional |
 
-### 3. Install, migrate, seed, run
+### Money
+
+All money is stored as **integer cents** (no floating points). The API
+convention is `USD` currency. Do not cast to `float` or `decimal` in code — keep
+values as `number` representing cents.
+
+## 3. Install, migrate, seed, run
 
 ```bash
 cd Backend
@@ -71,37 +83,231 @@ bunx prisma generate
 bunx prisma migrate deploy     # apply migrations to your database
 bun run seed                   # load sample catalog + users (optional)
 bun run dev                    # API on http://localhost:4000
-```
 
-### 4. Run the frontend
-
-```bash
 cd Frontend
-cp .env.example .env.local     # if it exists
 bun install
 bun run dev                    # app on http://localhost:3000
 ```
 
-The frontend proxies `/api/v1/*` to `http://localhost:4000`, so the API must be running first. Open http://localhost:3000.
+The frontend proxies `/api/v1/*` to `http://localhost:4000`, so the API must be
+running first. Open http://localhost:3000.
 
 ### Health checks
 
 - `http://localhost:4000/api/v1/healthz` — is the API up?
 - `http://localhost:4000/api/v1/readyz` — are the database and Redis reachable?
 
-### Seeded Accounts
+### Seeded accounts (development/testing only)
 
-For development and testing, the seed creates the following sample accounts:
 - **Customer**: `customer@yourMate.test`
-- **Staff**: `staff@yourmate.test`
-- **Admin**: `admin@yourmate.test` (created if `SEED_ADMIN_PASSWORD` is set)
-- **Super Admin**: `superadmin@yourmate.test` (created if `SEED_SUPER_ADMIN_PASSWORD` is set)
+- **Staff**: `staff@yourMate.test`
+- **Admin**: `admin@yourMate.test` (created if `SEED_ADMIN_PASSWORD` is set)
+- **Super Admin**: `superadmin@yourMate.test` (created if
+  `SEED_SUPER_ADMIN_PASSWORD` is set)
 
-**Important**: These are non-production accounts. In a real deployment, use proper user registration and admin invites. Passwords are configured via environment variables (`SEED_CUSTOMER_PASSWORD`, `SEED_STAFF_PASSWORD`, etc.).
+**Important**: These are non-production accounts. In a real deployment, use
+proper user registration and admin invites. Passwords are configured via
+environment variables (`SEED_CUSTOMER_PASSWORD`, `SEED_STAFF_PASSWORD`, etc.).
 
----
+## 4. Role and access model (4 tiers)
 
-## Commands
+Four tiers, each inheriting everything below it:
+
+| Tier | Sees | Adds |
+|---|---|---|
+| **CUSTOMER** | Storefront + own account | Browse, buy, own orders, own tickets, reviews, MFA |
+| **STAFF** | + Orders, Tickets | View/transition all orders, refunds, all tickets |
+| **ADMIN** | + Products, Categories, Coupons, Customers, Reports, Settings, Audit log | Catalog CRUD, inventory, coupons, customer management, analytics, settings, audit log |
+| **SUPER_ADMIN** | + Team | Invite staff/admins, assign roles; cannot demote the last active SUPER_ADMIN |
+
+Role escalation is Super-Admin-only. The backend enforces the role on every
+request; hiding a link in the frontend is UX only — the server re-checks.
+
+### Role enum (Prisma `schema.prisma:12`)
+
+`Role` = `CUSTOMER` \| `STAFF` \| `ADMIN` \| `SUPER_ADMIN`
+
+Gate functions (Backend `src/middleware/auth.ts`):
+
+- `requireAuth` — validates JWT access cookie; sets `res.locals.auth`
+- `requireCustomer` — exact `CUSTOMER` match
+- `requireStaff` — `STAFF` or above (ADMIN, SUPER_ADMIN)
+- `requireAdmin` — `ADMIN` or `SUPER_ADMIN`
+- `requireSuperAdmin` — `SUPER_ADMIN` only
+
+Every privileged mutation writes an `AuditLog` row with actor, action, target,
+before/after, IP.
+
+## 5. API surface (base path `/api/v1`)
+
+All paths below are relative to `/api/v1`. Responses use
+`application/problem+json` for errors (422 validation, 401 auth, 403 role/CSRF,
+409 conflict). Every response has an `X-Request-Id` header for correlation.
+
+### Public storefront endpoints
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `GET` | `/store/categories` | — | `200 { items: Category[] }` | |
+| `GET` | `/store/products` | `category?`, `q?`, `page?` (default 1), `pageSize?` (default 12, max 50) | `200 { items, total, page, pageSize }` | Search matches names/descriptions case-insensitively |
+| `GET` | `/store/products/:slug` | — | `200 Product`; `404` if missing or not active | Only active products are visible |
+| `GET` | `/store/cart` | — | `200 Cart`; initializes guest cookies when needed | Guest uses opaque `cart_token` HttpOnly cookie (30 days) |
+| `POST` | `/store/cart/items` | `{ variantId, quantity }` | `200 Cart` | Adds to existing quantity (max 10 per line) |
+| `PATCH` | `/store/cart/items/:variantId` | `{ quantity }` | `200 Cart` | Sets quantity of existing line |
+| `DELETE` | `/store/cart/items/:variantId` | None | `200 Cart` | Repeating a removal is safe |
+| `POST` | `/store/checkout` | `{ address, shippingMethod, email?, couponCode? }` (Idempotency-Key header required) | `201 { id, orderNumber, status, paymentStatus, currency, shippingMethod, subtotalCents, shippingCents, totalCents, items, createdAt }` | Body is **flat** (not wrapped). Strict schema 422s on extra keys. Stock conflicts include `shortSkus`. Simulated provider: order written, payment simulated. No real money moves. |
+
+### Auth endpoints
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `POST` | `/auth/register` | `{ email, password, firstName, lastName }` | `201 { user }`; duplicate email returns `409` | |
+| `POST` | `/auth/login` | `{ email, password }` | `200 { user }`; 5/min per IP when Redis available | Customer login merges a live guest cart, capping each line at 10 |
+| `POST` | `/auth/refresh` | None; refresh cookie + CSRF header required | `200 { user }`; rotates session cookies. Reuse of a used refresh token revokes its family and returns `401` | |
+| `POST` | `/auth/logout` | None; CSRF header required | `204`; revokes the refresh family when the refresh token resolves and clears session cookies | |
+| `GET` | `/auth/me` | None; access cookie required | `200 { user }`. `user` is `{ id, email, firstName, lastName, role }` | |
+| `POST` | `/auth/mfa/verify` | `{ code }` (during login) | `200` | TOTP verification |
+| `POST` | `/auth/mfa/setup` | — (requireAuth) | `200 { secret }` | Generate TOTP secret |
+| `POST` | `/auth/mfa/enable` | — (requireAuth) | `200` | Enable MFA (store secret) |
+| `POST` | `/auth/mfa/disable` | — (requireAuth) | `200` | Disable MFA (provide current code) |
+
+### Customer account endpoints
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `GET` | `/account/orders` | `page?` (default 1), `pageSize?` (default 20, max 50) | `200` paginated order summaries, scoped to signed-in customer | |
+| `GET` | `/account/orders/:orderNumber` | — | `200` order detail | `line2`, `phone`, and item `variantId` can be `null` |
+| `POST` | `/account/orders/:orderNumber/cancel` | No body; CSRF required | `200` updated order detail | Only `pending` and `confirmed` orders can be cancelled |
+| `GET` | `/account/tickets` | — | `200` ticket list/empty state | |
+| `POST` | `/account/tickets` | — | `201` ticket opened | |
+| `GET` | `/account/tickets/:id` | — | `200` ticket detail | |
+| `POST` | `/account/tickets/:id/reply` | — | `200` reply added | |
+
+### Staff order endpoints (requireStaff)
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `GET` | `/admin/staff/orders` | `status?`, `q?`, `page?` (default 1) | `200` paginated order summaries; search matches order number, customer email, or guest email case-insensitively | |
+| `GET` | `/admin/staff/orders/:orderNumber` | — | `200` order detail | Staff detail also includes nullable `guestEmail` |
+| `POST` | `/admin/staff/orders/:orderNumber/transition` | `{ to, reason }` (nonblank, max 500 chars; CSRF required) | `200` updated order detail | Order transitions only via ALLOWED map in `Backend/src/orders/order-state.ts` |
+
+### Staff ticket endpoints (requireStaff)
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `GET` | `/admin/staff/tickets` | `q?`, `page?` | `200` paginated ticket list | |
+| `GET` | `/admin/staff/tickets/:id` | — | `200` ticket detail | |
+| `POST` | `/admin/staff/tickets/:id/reply` | — | `200` reply added | |
+| `POST` | `/admin/staff/tickets/:id/transition` | — | `200` ticket moved through lifecycle | |
+
+### Coupons (requireAdmin)
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `GET` | `/admin/coupons` | — | `200 { items: Coupon[] }` | |
+| `POST` | `/admin/coupons` | `{ code, percentOffBps, flatAmountCents, minSubtotalCents, maxRedemptions, expiry }` | `201` created coupon | |
+| `PATCH` | `/admin/coupons/:id` | — | `200` updated coupon | |
+| `DELETE` | `/admin/coupons/:id` | — | `200` deleted coupon | |
+
+### Admin catalog (requireAdmin)
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `GET` | `/admin/catalog/products` | `page?`, `pageSize?`, `status?` (DRAFT/ACTIVE/ARCHIVED), `q?` | `200 { items, total, page, pageSize }` | |
+| `GET` | `/admin/catalog/products/:id` | — | `200` product detail | |
+| `POST` | `/admin/catalog/products` | — | `201` created product | Variants, categories, brands each have CRUD |
+| `PATCH` | `/admin/catalog/products/:id` | — | `200` updated product | |
+| `POST` | `/admin/catalog/products/:id/archive` | — | `200` soft-delete (product archived, never hard-deleted) | |
+| `POST` | `/admin/catalog/products/:id/variants` | — | `201` created variant | |
+| `PATCH` | `/admin/catalog/variants/:id` | — | `200` updated variant | |
+| `GET` | `/admin/catalog/categories` | — | `200 { items: Category[] }` | |
+| `POST` | `/admin/catalog/categories` | — | `201` created category | |
+| `PATCH` | `/admin/catalog/categories/:id` | — | `200` updated category | |
+| `GET` | `/admin/catalog/brands` | — | `200 { items: Brand[] }` | |
+| `POST` | `/admin/catalog/brands` | — | `201` created brand | |
+| `PATCH` | `/admin/catalog/brands/:id` | — | `200` updated brand | |
+| `GET` | `/admin/catalog/warehouses` | — | `200 { items: Warehouse[] }` | |
+| `GET` | `/admin/catalog/variants/:id/movements` | `limit?` (default 50) | `200` inventory movement ledger rows | |
+| `POST` | `/admin/catalog/inventory/adjust` | `{ sku, deltaOnHand, reason }` (requireAdmin, CSRF) | `200` updated on-hand + ledger row | Writes `InventoryMovement` ledger row; auditable |
+
+### Admin people (requireAdmin / requireSuperAdmin)
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `GET` | `/admin/customers` | `q?`, `page?` | `200 { items, total, page, pageSize }` | ADMIN+ |
+| `GET` | `/admin/customers/:id` | — | `200` customer detail | ADMIN+ |
+| `PATCH` | `/admin/customers/:id` | — | `200` updated customer profile | ADMIN+ |
+| `GET` | `/admin/team/users` | — | `200 { items, total, page, pageSize }` | SUPER_ADMIN only |
+| `POST` | `/admin/team/users/invite` | — | `201` invited user | SUPER_ADMIN only |
+| `POST` | `/admin/team/users/:id/role` | `{ role: Role }` | `200` role assigned | SUPER_ADMIN only |
+
+### Admin reporting/settings (requireAdmin)
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `GET` | `/admin/sales` | `q?`, `page?` | `200` sales/revenue/top products/low stock report | |
+| `GET` | `/admin/settings` | — | `200 { storeName, taxRateBps, shippingStandardCents, shippingExpressCents, paymentProvider, stripeSecretKeyPresent }` | |
+| `PATCH` | `/admin/settings` | — | `200` updated settings (requireAdmin, CSRF) | |
+
+### Payments (public, no auth)
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `POST` | `/payments/stripe/webhook` | Stripe signature-verified payload | `200` | Public endpoint; Stripe verifies signature; order status updates; webhooks must be configured in Stripe dashboard |
+
+### Live events (requireStaff)
+
+| Method | Path | Body | Success | Notes |
+|---|---|---|---|---|
+| `GET` | `/store/live-events/live` | — | SSE stream of live events | Auth + staff gate |
+| `POST` | `/store/live-events` | Event payload | `200` | Auth + staff gate |
+
+### Role coverage matrix
+
+| Capability | Customer | Staff | Admin | Super Admin |
+|---|:--:|:--:|:--:|:--:|
+| Browse / buy | ✓ | ✓ | ✓ | ✓ |
+| Own order cancel | ✓ (pending/confirmed) | — | — | — |
+| View all orders | ✗ | ✓ | ✓ | ✓ |
+| Transition order | ✗ | ✓ | ✓ | ✓ |
+| Refund order | ✗ | ✓ | ✓ | ✓ |
+| Support tickets (all) | ✗ | ✓ | ✓ | ✓ |
+| Coupons create/edit | ✗ | ✗ | ✓ | ✓ |
+| Products/variants CRUD | ✗ | ✗ | ✓ | ✓ |
+| Inventory adjust | ✗ | ✗ | ✓ | ✓ |
+| Edit customers | ✗ | ✗ | ✓ | ✓ |
+| Assign roles | ✗ | ✗ | ✗ | ✓ |
+| Delete users / erase PII | ✗ | ✗ | ✗ | ✓ |
+| Force logout all sessions | ✗ | ✗ | ✗ | ✓ |
+| Change security config | ✗ | ✗ | ✗ | ✓ |
+
+## 6. Known limitations (honest)
+
+- **Simulated payments.** The default provider is simulated. A paid order does not
+  mean money was collected. Configure `PAYMENT_PROVIDER=stripe` and
+  `STRIPE_SECRET_KEY` for live payments.
+- **Static shipping.** Two fixed rates (standard $5.00, express $15.00), not live
+  carrier quotes. No labels or tracking are generated.
+- **No background workers.** Email is best-effort and inline; if it fails the
+  order still succeeds.
+- **Storefront cart does not persist** across reloads.
+- **MFA enforced server-side only.** Backend routes enforce `mfa_required` for
+  accounts that have enrolled, but there is **no frontend UI** to enroll or
+  complete MFA from the storefront.
+- **Coupons and tickets have backend admin routes** (`/admin/coupons`, `/admin/tickets`)
+  but **no admin frontend pages** yet; the admin panel currently covers only the
+  order desk.
+- **Tax calculations** are not implemented.
+- **Returns and refunds** are not implemented.
+- **Product reviews** are not implemented.
+- **Multi-tenancy** is not built.
+- **Real email service** is not configured. When `SMTP_HOST` and `MAIL_FROM` are
+  unset, order confirmations and status changes are logged to console.
+- **Storefront product images** lazy-load; grid renders without images initially;
+  skeletons are shown while loading.
+- **Cart/session state** does not persist across reloads (storefront only).
+
+## 7. Commands summary
 
 | Command | Where | What it does |
 |---|---|---|
@@ -113,119 +319,42 @@ For development and testing, the seed creates the following sample accounts:
 | `bun run seed` | `Backend/` | Load sample catalog + users |
 | `bunx prisma migrate deploy` | `Backend/` | Apply pending migrations |
 
----
+## 8. Deployment (production)
 
-## How it works
+- **Database**: Neon (hosted PostgreSQL). The backend uses `@neon/*` packages
+  (`@neon/config`, `@neon/env`, `@neon/realtime`). No local Docker is needed in
+  production.
+- **Hosting**: Vercel. The backend is a serverless function; the frontend is a
+  Next.js App Router site.
+- **Environment variables**: set `BACKEND_URL` in the Vercel dashboard to the
+  deployed backend origin (the `next.config.ts` rewrite defaults to
+  `http://localhost:4000` in development; production must not reach localhost).
+- **CORS & cookies**: in production, `CORS_ORIGIN` must be the Vercel domain;
+  cookies should have `Secure` flag under HTTPS. The backend reads
+  `CORS_ORIGIN` from env; set it accordingly.
+- **Rate limiting**: `limitLogin` (5 per minute per IP) and
+  `limitAdminWrite` (30 per minute per IP) fail open if Redis is unavailable.
+- **No Docker** in production. The local compose file (`compose.dev.yml`) is for
+  development only; rename `not.compose.dev.yml.saved` to `compose.dev.yml` for
+  local dev.
 
-### The big picture
+## 9. Git commit & push policy
 
-```
-Browser
-  │  same-origin /api/v1 requests (cookies flow automatically)
-  ▼
-Next.js frontend  ──proxy──►  Express API  ──►  PostgreSQL  +  Redis
-  React 19, Redux                          Prisma ORM
-```
+- Commits must attribute to the user's own git identity
+  (Rasel SHikder / rasel.sikder777.rk@gmail.com).
+- **No** `Co-Authored-By: Claude Code <noreply@anthropic.com>` trailer.
+- The user makes the push; work should be visible in their GitHub activity graph.
+- Do not add AI attribution in the commit message body or description.
+- Push only to the branch currently checked out. Never push to `main` or
+  `master`. Never force-push. Never use `--no-verify`.
 
-The browser only ever talks to the frontend origin. Next.js rewrites `/api/v1/*`
-to the backend, so auth cookies are first-party (no cross-site issues) and no
-CORS is needed in development.
+## 10. Quick local dev checklist
 
-### Backend architecture
-
-Express 5 running on Bun. Code lives in `Backend/src/`:
-
-- `app.ts` — mounts middleware and every route group. This is where role gates are applied (see below).
-- `server.ts` — HTTP listener with graceful shutdown on SIGTERM/SIGINT.
-- `config/env.ts` — validates all environment variables with Zod at startup. The app refuses to boot if a required value is missing or a secret is too short.
-- `middleware/` — `auth` (role gates), `csrf`, `rate-limit`, `validate` (Zod request validation), `error-handler`, `request-id`.
-- `modules/<feature>/` — one folder per feature (auth, catalog, cart, checkout, coupons, tickets, orders, reviews, inventory, adminCatalog, adminPeople, adminReporting, payments, live-events). Each typically has `routes.ts` (HTTP), `service.ts` (business logic), `schemas.ts` (Zod input shapes), and sometimes `repository.ts` (queries).
-- `lib/` — shared infrastructure: `prisma` (database client), `redis`, `payments/provider` (simulated or Stripe), `email/mailer` (SMTP or console), `errors` (RFC 9457 problem details), `logger` (Pino).
-
-**Request flow for a typical admin write:**
-1. The route group's role gate checks the user's role from their access-token cookie.
-2. `validate(schema)` parses the request body/query with Zod. Invalid input returns a 422 problem response.
-3. `requireCsrf` confirms the `X-CSRF-Token` header matches the CSRF cookie for unsafe methods.
-4. The service runs the business logic, usually inside a Prisma transaction.
-5. A privileged mutation writes an `AuditLog` row.
-6. The handler returns JSON.
-
-**Tokens and sessions:**
-- **Access token** — a JWT in an HttpOnly cookie, valid 15 minutes. Carries the user id and role. The role gate reads it on every request.
-- **Refresh token** — opaque, stored hashed in the `RefreshSession` table, valid 30 days, in an HttpOnly cookie scoped to `/api/v1/auth`. Rotated on every use. Reuse of a rotated token revokes the whole session family (detects token theft).
-- **CSRF token** — a readable cookie. Unsafe requests must echo it in the `X-CSRF-Token` header; the server compares them.
-
-**Data flow for checkout (the most involved path):**
-1. Cart is validated and each line's stock is checked.
-2. Stock is **reserved** (a `RESERVE` inventory movement + `reserved` counter) inside a transaction with row locks, so two buyers can't oversell the same unit.
-3. Payment runs through the provider (simulated by default; Stripe if configured).
-4. The order and its items are written. The result is idempotent — replaying the same checkout with the same idempotency key does not double-charge or double-order.
-
-**Workers:** there are none. No cron jobs, queues, or background workers. Email is sent inline, best-effort; if it fails the order still succeeds. This is deliberate for a single-retailer build.
-
-### Frontend architecture
-
-Next.js App Router with React 19.
-
-- `src/app/` — routes, grouped as `(shop)` (public storefront), `account/` (customer), and `admin/` (back office).
-- `src/features/<name>/` — Redux slices + typed API callers per feature (auth, cart, catalog, checkout, orders, coupons, tickets, adminCatalog, adminPeople, reporting, live-events).
-- `src/store/` — Redux Toolkit store.
-- `src/lib/api/client.ts` — an Axios instance that auto-attaches the CSRF header, auto-refreshes an expired access token once, and normalizes errors.
-
-**Role-based navigation:** the admin layout filters its nav links by the signed-in user's role. Staff see Orders and Tickets. Admins additionally see Products, Categories, Coupons, Customers, Reports, Settings, and Audit log. Super Admins also see Team. This is a convenience only — the backend re-checks the role on every request, so hiding a link is not a security boundary.
-
-### Role and access model
-
-Four tiers, each inheriting everything below it:
-
-| Tier | Sees | Adds |
-|---|---|---|
-| **CUSTOMER** | Storefront + own account | Browse, buy, own orders, own tickets, reviews, MFA |
-| **STAFF** | + Orders, Tickets | View/transition all orders, refunds, all tickets |
-| **ADMIN** | + Products, Categories, Coupons, Customers, Reports, Settings, Audit log | Catalog CRUD, inventory, coupons, customer management, analytics, settings, audit log |
-| **SUPER_ADMIN** | + Team | Invite staff/admins, assign roles |
-
-Role escalation is Super-Admin-only, and the last active Super Admin cannot be demoted (prevents lockout).
-
-A fuller breakdown, including a capability matrix and what is deliberately not built, is in [docs/ROLE-ACCESS-PLAN.md](docs/ROLE-ACCESS-PLAN.md). API reference is in [docs/API.md](docs/API.md).
-
----
-
-## Tech stack
-
-| Layer | Tools |
-|---|---|
-| Runtime | Bun |
-| Backend | Express 5, Zod, Pino, cookie-parser, jose (JWT) |
-| Database | PostgreSQL 16 via Prisma ORM |
-| Cache / rate limiting | Redis |
-| Payments | Stripe, or a built-in simulated provider |
-| Email | Nodemailer (SMTP) or console logger |
-| Frontend | Next.js (App Router), React 19, Redux Toolkit, Axios, Tailwind CSS, shadcn/ui, lucide-react |
-| Testing | Vitest, Supertest |
-| Hosting target | Vercel (no Docker in production) |
-
----
-
-## Known limitations
-
-- **Simulated payments.** The default provider is simulated. A paid order does not mean money was collected.
-- **Static shipping.** Two fixed rates (standard $5.00, express $15.00), not live carrier quotes. No labels or tracking.
-- **No background workers.** Email is best-effort and inline.
-- **Storefront cart** does not persist across reloads.
-- **Not built** (from the plan): customer PII erase, force global logout, full data export, terminal-order override, customer profile editing.
-- **Integration tests** require `TEST_DATABASE_URL` (a disposable `_test` database) and `TEST_REDIS_URL`. The pre-existing integration suite currently fails at collection with a Vitest environment error that reproduces on committed code.
-
-See [PROJECT.md](PROJECT.md) for the full status and remaining-work list.
-
----
-
-## Architecture decisions
-
-Significant design choices are recorded as ADRs in [docs/decisions/](docs/decisions/):
-
-- [ADR-001 — Bun monorepo with two apps](docs/decisions/ADR-001-bun-monorepo.md)
-- [ADR-002 — Enum-based roles instead of a permissions table](docs/decisions/ADR-002-enum-roles.md)
-- [ADR-003 — Cookie sessions with CSRF](docs/decisions/ADR-003-cookie-sessions-csrf.md)
-- [ADR-004 — Soft-delete the catalog, ledger the inventory](docs/decisions/ADR-004-soft-delete-catalog.md)
-- [ADR-005 — Same-origin API proxy](docs/decisions/ADR-005-same-origin-proxy.md)
+- [ ] Rename `not.compose.dev.yml.saved` → `compose.dev.yml`; `docker compose up -d`
+- [ ] `cd Backend && cp .env.example .env`; set all secrets to real values
+- [ ] `bun install && bunx prisma generate && bunx prisma migrate deploy && bun run seed`
+- [ ] `cd Frontend && bun install && bun run dev`
+- [ ] Visit http://localhost:3000 and verify the storefront loads
+- [ ] Use demo login buttons (Admin, Customer, Staff) to test role-gated pages
+- [ ] Run `bun run lint` in both apps; fix any type errors
+- [ ] Run `bun test` in both apps; fix any failing tests
