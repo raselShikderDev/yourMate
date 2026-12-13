@@ -245,6 +245,9 @@ model Product {
   status      ProductStatus  @default(DRAFT)
   categoryId  String         @map("category_id")
   brandId     String         @map("brand_id")
+  offerPercent Int?          @map("offer_percent")
+  offerLabel   String?       @map("offer_label")
+  offerEndsAt  DateTime?     @map("offer_ends_at")
   category    Category       @relation(fields: [categoryId], references: [id])
   brand       Brand          @relation(fields: [brandId], references: [id])
   variants    ProductVariant[]
