@@ -1,16 +1,11 @@
 import { useState } from "react";
 import Link from "next/link";
-import type { CatalogProductDto } from "@/features/catalog/types";
-import { OfferCard, type Offer } from "./offer-card";
+import { OfferCard } from "./offer-card";
+import { sortAndFilterOffers, type OfferProduct, type SortBy } from "./offer-utils";
 import { Select } from "../ui/select";
 import { EmptyState, outlineActionClass } from "../shared/empty-state";
 
-export type OfferProduct = {
-  product: CatalogProductDto;
-  offer: Offer;
-};
-
-type SortBy = "discount" | "price-low" | "price-high" | "ending-soon";
+export type { OfferProduct } from "./offer-utils";
 
 const labelClass = "flex min-w-40 flex-col gap-1 text-sm font-semibold";
 
@@ -37,21 +32,7 @@ export function OffersGrid({ offers }: { offers: OfferProduct[] }) {
   const categories = Array.from(new Set(offers.map((item) => item.product.category.slug)));
   const dealTypes = Array.from(new Set(offers.map((item) => item.offer.label)));
 
-  const visible = offers
-    .filter((item) => category === "all" || item.product.category.slug === category)
-    .filter((item) => dealType === "all" || item.offer.label === dealType)
-    .sort((a, b) => {
-      switch (sortBy) {
-        case "price-low":
-          return (a.product.priceFromCents ?? 0) - (b.product.priceFromCents ?? 0);
-        case "price-high":
-          return (b.product.priceFromCents ?? 0) - (a.product.priceFromCents ?? 0);
-        case "ending-soon":
-          return new Date(a.offer.endsAt).getTime() - new Date(b.offer.endsAt).getTime();
-        default:
-          return b.offer.discountPercent - a.offer.discountPercent;
-      }
-    });
+  const visible = sortAndFilterOffers(offers, { sortBy, category, dealType });
 
   return (
     <>
