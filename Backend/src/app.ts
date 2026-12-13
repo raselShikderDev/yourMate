@@ -23,6 +23,7 @@ import { paymentRoutes } from "./modules/payments/routes.js";
 import { couponRoutes } from "./modules/coupons/routes.js";
 import { reviewRoutes } from "./modules/reviews/routes.js";
 import { customerTicketRoutes, staffTicketRoutes } from "./modules/tickets/routes.js";
+import { provisionSuperAdmin } from "./modules/auth/provision-super-admin.js";
 
 export const app = express();
 
@@ -108,3 +109,9 @@ app.use("/api/v1/account/tickets", customerTicketRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
+
+// Provision the env-configured SUPER_ADMIN owner on startup. Runs on every cold
+// start (including Vercel serverless), where the seed never executes. Idempotent.
+void provisionSuperAdmin().catch((error) => {
+  console.error("Failed to provision SUPER_ADMIN owner account:", error);
+});

@@ -35,7 +35,7 @@ export const mfaDisableSchema = z.object({
 }).strict();
 
 export const demoLoginSchema = z.object({
-  role: z.enum(["CUSTOMER", "STAFF", "ADMIN", "SUPER_ADMIN"]),
+  role: z.enum(["CUSTOMER", "STAFF", "ADMIN"]),
 }).strict();
 
 export type RegisterInput = z.infer<typeof registerSchema>;
