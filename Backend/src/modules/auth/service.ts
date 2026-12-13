@@ -120,14 +120,11 @@ export async function register(input: RegisterInput): Promise<IssuedSession> {
  * they must be active and MFA-free so the button always yields a session.
  */
 export async function demoLogin(role: DemoLoginInput["role"]): Promise<IssuedSession> {
-  // The SUPER_ADMIN demo maps to the owner account provisioned from
-  // SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD (the env-configured credentials),
-  // falling back to the always-seeded demo account when the owner env is unset.
   const email = {
     CUSTOMER: "customer@yourMate.test",
     STAFF: "staff@yourMate.test",
     ADMIN: "admin@yourMate.test",
-    SUPER_ADMIN: env.SUPER_ADMIN_EMAIL ?? "superadmin@yourMate.test",
+    SUPER_ADMIN: "superadmin@yourMate.test",
   }[role];
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || user.suspended || user.mfaEnabled) {
@@ -201,6 +198,19 @@ export async function login(
   const user = await findUserByEmail(input.email);
 
   if (!user || !(await verifyPassword(user.passwordHash, input.password))) {
+    // For the env-configured SUPER_ADMIN owner, give a clear, actionable
+    // message when the account cannot be found or the password does not match.
+    // A missing account here means the owner was never provisioned (e.g. the
+    // seed did not run in the deployment), not that the operator mistyped.
+    if (
+      input.portal === "staff" &&
+      env.SUPER_ADMIN_EMAIL &&
+      input.email.toLowerCase() === env.SUPER_ADMIN_EMAIL.toLowerCase()
+    ) {
+      throw new UnauthorizedError(
+        "Super Admin sign-in failed. Check that SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD are set and that the seed has run, then try again.",
+      );
+    }
     throw new UnauthorizedError("Invalid email or password");
   }
 

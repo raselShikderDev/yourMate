@@ -61,7 +61,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const navClass = "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold transition hover:bg-accent hover:text-accent-foreground";
+  const navClass = "inline-flex min-h-11 items-center gap-2 rounded-md px-4 text-sm font-semibold transition hover:bg-accent hover:text-accent-foreground";
 
   return (
     <div className="min-h-dvh bg-background text-foreground">

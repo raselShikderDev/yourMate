@@ -156,18 +156,6 @@ export default function AdminCategoriesPage() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="rounded-2xl border border-border bg-card p-5">
-            <h2 className="mb-4 text-base font-semibold">Categories</h2>
-            <ul className="mb-4 space-y-1">
-              {categories.map((category) => (
-                <li key={category.id} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background p-3 text-sm">
-                  <div>
-                    <p className="font-semibold">{category.name}</p>
-                    <p className="text-xs text-muted-foreground">{category.slug} · {category.productCount} product{category.productCount === 1 ? "" : "s"}</p>
-                  </div>
-                  <button type="button" className="text-xs text-accent-foreground" onClick={() => void renameCategory(category.id, category.name)}>Rename</button>
-                </li>
-              ))}
-            </ul>
             <form onSubmit={createCategory} className="space-y-3 border-t border-border pt-4">
               <h3 className="text-sm font-semibold">Add category</h3>
               <label className={labelClass}>Name<input className={fieldClass} value={catName} required onChange={(e) => setCatName(e.target.value)} /></label>
@@ -182,9 +170,35 @@ export default function AdminCategoriesPage() {
               </label>
               <button type="submit" className={actionClass} disabled={busy}>Add category</button>
             </form>
+            <div className="ml-5 mb-1.5">
+              <hr />
+            </div>
+            <h2 className="mb-4 text-base font-semibold">Categories</h2>
+            <ul className="mb-4 space-y-1">
+              {categories.map((category) => (
+                <li key={category.id} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background p-3 text-sm">
+                  <div>
+                    <p className="font-semibold">{category.name}</p>
+                    <p className="text-xs text-muted-foreground">{category.slug} · {category.productCount} product{category.productCount === 1 ? "" : "s"}</p>
+                  </div>
+                  <button type="button" className="text-xs text-accent-foreground" onClick={() => void renameCategory(category.id, category.name)}>Rename</button>
+                </li>
+              ))}
+            </ul>
           </section>
 
           <section className="rounded-2xl border border-border bg-card p-5">
+            <form onSubmit={createBrand} className="space-y-3 border-t border-border pt-4">
+              <h3 className="text-sm font-semibold">Add brand</h3>
+              <label className={labelClass}>Name<input className={fieldClass} value={brandName} required onChange={(e) => setBrandName(e.target.value)} /></label>
+              {brandName.trim() && (
+                <p className="text-xs text-muted-foreground">Slug: <span className="font-mono">{slugify(brandName)}</span></p>
+              )}
+              <button type="submit" className={actionClass} disabled={busy}>Add brand</button>
+            </form>
+            <div className="ml-5 mb-1.5">
+              <hr />
+            </div>
             <h2 className="mb-4 text-base font-semibold">Brands</h2>
             <ul className="mb-4 space-y-1">
               {brands.map((brand) => (
@@ -197,14 +211,6 @@ export default function AdminCategoriesPage() {
                 </li>
               ))}
             </ul>
-            <form onSubmit={createBrand} className="space-y-3 border-t border-border pt-4">
-              <h3 className="text-sm font-semibold">Add brand</h3>
-              <label className={labelClass}>Name<input className={fieldClass} value={brandName} required onChange={(e) => setBrandName(e.target.value)} /></label>
-              {brandName.trim() && (
-                <p className="text-xs text-muted-foreground">Slug: <span className="font-mono">{slugify(brandName)}</span></p>
-              )}
-              <button type="submit" className={actionClass} disabled={busy}>Add brand</button>
-            </form>
           </section>
         </div>
       )}

@@ -8,6 +8,7 @@ import { outlineActionClass } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/shared/skeletons";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { ReasonModal } from "@/components/shared/confirmation-modal";
 import { formatMoney } from "@/lib/money";
 import { ALLOWED, type OrderStatusValue } from "@/lib/order-state";
 
@@ -36,26 +37,25 @@ export default function AdminOrderDetailPage() {
   const { data: order, status } = useAppSelector((state) => state.adminOrders.detail);
   const mutation = useAppSelector((state) => state.adminOrders.mutation);
   const [error, setError] = useState("");
+  const [pendingTarget, setPendingTarget] = useState<OrderStatusValue | null>(null);
 
   useEffect(() => {
     if (orderNumber) void dispatch(loadStaffOrder(orderNumber));
   }, [dispatch, orderNumber]);
 
-  async function moveOrder(to: OrderStatusValue) {
+  async function moveOrder(to: OrderStatusValue, reason: string) {
     if (!orderNumber) return;
-    const reason = window.prompt(
-      `Move ${orderNumber} from ${order?.status ?? ""} to ${to}? (Reason is required.)`,
-    );
-    if (!reason?.trim()) return;
     setError("");
     try {
-      await dispatch(transitionOrder({ orderNumber, to, reason: reason.trim() })).unwrap();
+      await dispatch(transitionOrder({ orderNumber, to, reason })).unwrap();
     } catch (cause) {
       const detail =
         typeof cause === "object" && cause !== null && "detail" in cause
           ? String((cause as { detail: unknown }).detail)
           : "Couldn’t update the order.";
       setError(detail);
+    } finally {
+      setPendingTarget(null);
     }
   }
 
@@ -181,7 +181,7 @@ export default function AdminOrderDetailPage() {
                     key={to}
                     type="button"
                     disabled={busy}
-                    onClick={() => void moveOrder(to)}
+                    onClick={() => setPendingTarget(to)}
                     className={outlineActionClass}
                   >
                     {readableStatus(to)}
@@ -212,6 +212,24 @@ export default function AdminOrderDetailPage() {
           )}
         </div>
       </div>
+
+      <ReasonModal
+        open={pendingTarget !== null}
+        onClose={() => setPendingTarget(null)}
+        onConfirm={(reason) => {
+          if (pendingTarget) void moveOrder(pendingTarget, reason);
+        }}
+        title={pendingTarget ? `Move to ${readableStatus(pendingTarget)}` : "Move order"}
+        description={
+          pendingTarget && order
+            ? `Move ${order.orderNumber} from ${readableStatus(order.status)} to ${readableStatus(pendingTarget)}?`
+            : "A reason is required for every transition."
+        }
+        confirmLabel="Move order"
+        loading={busy}
+        reasonLabel="Reason"
+        reasonPlaceholder="Why is this order being moved?"
+      />
     </>
   );
 }

@@ -2,12 +2,13 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { actionClass, outlineActionClass } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/shared/skeletons";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { ConfirmModal, ReasonModal } from "@/components/shared/confirmation-modal";
 import { apiFieldErrors, groupFieldErrors, stripBodyPrefix, type GroupedFieldErrors } from "@/lib/validation/field-errors";
 import { formatMoney } from "@/lib/money";
 
@@ -37,7 +38,6 @@ function groupServerErrors(error: unknown): GroupedFieldErrors {
 }
 
 export default function AdminProductDetailPage() {
-  const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = typeof params?.id === "string" ? params.id : "";
 
@@ -69,9 +69,12 @@ export default function AdminProductDetailPage() {
   const [adjustVariantId, setAdjustVariantId] = useState("");
   const [adjustWarehouseId, setAdjustWarehouseId] = useState("");
   const [adjustDelta, setAdjustDelta] = useState("");
-  const [adjustReason, setAdjustReason] = useState("");
   const [inventoryErrors, setInventoryErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
   const [movements, setMovements] = useState<Movement[]>([]);
+
+  // confirmation modal state
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
 
   async function apiFetch(url: string, options: RequestInit = {}) {
     const response = await fetch(url, { credentials: "include", ...options });
@@ -187,24 +190,30 @@ export default function AdminProductDetailPage() {
 
   async function adjustStock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true); setError(""); setNotice("");
     setInventoryErrors({ byField: {}, summary: [] });
     const byField: Record<string, string> = {};
     const delta = parseInt(adjustDelta, 10);
     if (Number.isNaN(delta) || delta === 0) byField.delta = "Enter a non-zero adjustment.";
-    if (!adjustReason.trim()) byField.reason = "Reason is required.";
     if (Object.keys(byField).length) {
       setInventoryErrors({ byField, summary: Object.values(byField) });
-      setBusy(false);
       return;
     }
+    // Valid delta: open the reason modal (reason is mandatory and validated there).
+    setAdjustOpen(true);
+  }
+
+  async function submitAdjustment(reason: string) {
+    setAdjustOpen(false);
+    setBusy(true); setError(""); setNotice("");
+    setInventoryErrors({ byField: {}, summary: [] });
+    const delta = parseInt(adjustDelta, 10);
     try {
       await apiFetch("/api/v1/admin/catalog/inventory/adjust", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ variantId: adjustVariantId, warehouseId: adjustWarehouseId, delta, reason: adjustReason.trim() }),
+        body: JSON.stringify({ variantId: adjustVariantId, warehouseId: adjustWarehouseId, delta, reason }),
       });
-      setAdjustDelta(""); setAdjustReason("");
+      setAdjustDelta("");
       await loadProduct();
       const data = await apiFetch(`/api/v1/admin/catalog/variants/${adjustVariantId}/movements`);
       setMovements(data.items);
@@ -222,7 +231,7 @@ export default function AdminProductDetailPage() {
   }
 
   async function archive() {
-    if (!window.confirm("Archive this product? It will be hidden from the storefront.")) return;
+    setArchiveOpen(false);
     setBusy(true); setError(""); setNotice("");
     try {
       const updated = await apiFetch(`/api/v1/admin/catalog/products/${id}/archive`, { method: "POST" });
@@ -327,7 +336,7 @@ export default function AdminProductDetailPage() {
 
       <section className="mt-6 rounded-2xl border border-border bg-card p-5">
         <h2 className="mb-4 text-base font-semibold">Inventory</h2>
-        <form onSubmit={adjustStock} noValidate className="grid gap-3 sm:grid-cols-4">
+        <form onSubmit={adjustStock} noValidate className="grid gap-3 sm:grid-cols-3">
           <label className={labelClass}>Variant
             <select className={fieldClass} value={adjustVariantId} onChange={(e) => setAdjustVariantId(e.target.value)}>
               {product.variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.sku}</option>)}
@@ -342,16 +351,12 @@ export default function AdminProductDetailPage() {
             <input className={fieldClass} type="number" placeholder="+5 / -2" value={adjustDelta} onChange={(e) => setAdjustDelta(e.target.value)} required aria-invalid={Boolean(inventoryErrors.byField.delta)} />
             {inventoryErrors.byField.delta && <span role="alert" className="text-xs font-normal text-destructive">{inventoryErrors.byField.delta}</span>}
           </label>
-          <label className={labelClass}>Reason
-            <input className={fieldClass} placeholder="Why?" value={adjustReason} onChange={(e) => setAdjustReason(e.target.value)} required aria-invalid={Boolean(inventoryErrors.byField.reason)} />
-            {inventoryErrors.byField.reason && <span role="alert" className="text-xs font-normal text-destructive">{inventoryErrors.byField.reason}</span>}
-          </label>
           {inventoryErrors.summary.length > 0 && (
-            <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive sm:col-span-4">
+            <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive sm:col-span-3">
               {inventoryErrors.summary.map((message) => <li key={message}>{message}</li>)}
             </ul>
           )}
-          <div className="sm:col-span-4"><button type="submit" className={actionClass} disabled={busy}>Adjust stock</button></div>
+          <div className="sm:col-span-3"><button type="submit" className={actionClass} disabled={busy}>Adjust stock</button></div>
         </form>
 
         {movements.length > 0 && (
@@ -373,9 +378,32 @@ export default function AdminProductDetailPage() {
         <section className="mt-6 rounded-2xl border border-destructive/40 bg-card p-5">
           <h2 className="text-base font-semibold text-destructive">Danger zone</h2>
           <p className="mt-1 text-sm text-muted-foreground">Archiving hides the product from the storefront but keeps order history valid.</p>
-          <button type="button" onClick={() => void archive()} className={`${outlineActionClass} mt-3 text-destructive`} disabled={busy}>Archive product</button>
+          <button type="button" onClick={() => setArchiveOpen(true)} className={`${outlineActionClass} mt-3 text-destructive`} disabled={busy}>Archive product</button>
         </section>
       )}
+
+      <ConfirmModal
+        open={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        onConfirm={() => void archive()}
+        title="Archive this product?"
+        description="It will be hidden from the storefront but keeps order history valid."
+        confirmLabel="Archive product"
+        tone="destructive"
+        loading={busy}
+      />
+
+      <ReasonModal
+        open={adjustOpen}
+        onClose={() => setAdjustOpen(false)}
+        onConfirm={(reason) => void submitAdjustment(reason)}
+        title="Adjust stock"
+        description="A reason is required for every inventory adjustment."
+        confirmLabel="Adjust stock"
+        loading={busy}
+        reasonLabel="Reason"
+        reasonPlaceholder="Why is this stock being adjusted?"
+      />
     </>
   );
 }
