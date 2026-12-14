@@ -118,6 +118,7 @@ model User {
   orders           Order[]
   auditLogs        AuditLog[]
   statusHistories  OrderStatusHistory[]
+  orderStatusLogs  OrderStatusLog[]
   reviews          Review[]
   supportTickets   SupportTicket[]
   ticketMessages   TicketMessage[]
@@ -356,6 +357,7 @@ model Order {
   shippingAddress   Address              @relation(fields: [shippingAddressId], references: [id])
   items             OrderItem[]
   statusHistories   OrderStatusHistory[]
+  statusLogs        OrderStatusLog[]
   paymentRecords    PaymentRecord[]
   createdAt         DateTime             @default(now()) @map("created_at")
   updatedAt         DateTime             @updatedAt @map("updated_at")
@@ -393,6 +395,26 @@ model OrderStatusHistory {
   createdAt       DateTime    @default(now()) @map("created_at")
 
   @@map("order_status_history")
+}
+
+model OrderStatusLog {
+  id            String        @id @default(uuid())
+  orderId       String        @map("order_id")
+  date          DateTime      @map("date")
+  time          DateTime      @map("time")
+  userId        String        @map("user_id")
+  action        String
+  note          String
+  status        String
+  total         Int?          @map("total")
+  paymentStatus String?       @map("payment_status")
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@index([userId])
+  @@map("order_status_logs")
 }
 
 /// A discount code applied at checkout. `percentOff` is basis points off the

@@ -53,6 +53,22 @@ function orderDetail(row: orders.OrderDetailRow, scope: orders.OrderScope) {
       reason: scope.kind === "staff" ? reason : null,
       createdAt: createdAt.toISOString(),
     })),
+    // Status change logs are staff-only: they record who changed an order and
+    // are never exposed to the customer's own view.
+    statusLogs: scope.kind === "staff"
+      ? row.statusLogs.map(({ id, date, time, action, note, status, total, paymentStatus, createdAt, user }) => ({
+        id,
+        date: date.toISOString().split("T")[0],
+        time: time.toISOString().split("T")[1].slice(0, 5),
+        action,
+        note,
+        status,
+        total,
+        paymentStatus,
+        createdAt: createdAt.toISOString(),
+        user,
+      }))
+      : [],
   };
 }
 
@@ -194,6 +210,17 @@ function transition(
       from: row.status,
       to: databaseStatus[to],
       reason: change.reason,
+    });
+
+    // Create detailed status log entry
+    await orders.recordOrderStatusLog(tx, {
+      orderId: row.id,
+      userId: actor.userId,
+      action: `Shipping edited`,
+      note: `Shipping Status: ${publicStatus(row.status)} → ${to}`,
+      status: to,
+      total: row.totalCents,
+      paymentStatus: row.paymentRecords[0]?.status.toLowerCase() || null,
     });
 
     return orderDetail(await requireOrder(tx, scope, change.orderNumber), scope);
