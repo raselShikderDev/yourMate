@@ -59,6 +59,13 @@ export default function AdminProductDetailPage() {
   const [status, setStatus] = useState<"DRAFT" | "ACTIVE" | "ARCHIVED">("DRAFT");
   const [editErrors, setEditErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
 
+  // offer form state
+  const [offerPercent, setOfferPercent] = useState("");
+  const [offerLabel, setOfferLabel] = useState("");
+  const [offerEndsAt, setOfferEndsAt] = useState("");
+  const [offerErrors, setOfferErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
+  const [offerSaveOpen, setOfferSaveOpen] = useState(false);
+
   // new variant form state
   const [newSku, setNewSku] = useState("");
   const [newVariantName, setNewVariantName] = useState("");
@@ -96,6 +103,9 @@ export default function AdminProductDetailPage() {
       setSlug(data.slug);
       setDescription(data.description);
       setStatus(data.status);
+      setOfferPercent(data.offerPercent !== null ? String(data.offerPercent) : "");
+      setOfferLabel(data.offerLabel ?? "");
+      setOfferEndsAt(data.offerEndsAt ? data.offerEndsAt.slice(0, 16) : "");
       setAdjustVariantId((current) => current || data.variants[0]?.id || "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Couldn't load this product.");
@@ -147,6 +157,54 @@ export default function AdminProductDetailPage() {
         setEditErrors(grouped);
       } else {
         setEditErrors({ byField: {}, summary: [cause instanceof Error ? cause.message : "Couldn't update the product."] });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Validate the offer form; if valid, open the confirm modal. */
+  function requestOfferSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setOfferErrors({ byField: {}, summary: [] });
+    const byField: Record<string, string> = {};
+    if (offerPercent.trim() !== "") {
+      const percent = Number(offerPercent);
+      if (Number.isNaN(percent) || !Number.isInteger(percent) || percent < 0 || percent > 90) {
+        byField.offerPercent = "Percent must be an integer between 0 and 90.";
+      }
+    }
+    if (Object.keys(byField).length) {
+      setOfferErrors({ byField, summary: Object.values(byField) });
+      return;
+    }
+    setOfferSaveOpen(true);
+  }
+
+  async function saveOffer() {
+    setOfferSaveOpen(false);
+    setBusy(true); setError(""); setNotice("");
+    setOfferErrors({ byField: {}, summary: [] });
+    const percent = offerPercent.trim() === "" ? null : Number(offerPercent);
+    const label = offerLabel.trim() === "" ? null : offerLabel;
+    const endsAt = offerEndsAt.trim() === "" ? null : new Date(offerEndsAt).toISOString();
+    try {
+      const updated = await apiFetch(`/api/v1/admin/catalog/products/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ offerPercent: percent, offerLabel: label, offerEndsAt: endsAt }),
+      });
+      setProduct(updated);
+      setOfferPercent(updated.offerPercent !== null ? String(updated.offerPercent) : "");
+      setOfferLabel(updated.offerLabel ?? "");
+      setOfferEndsAt(updated.offerEndsAt ? updated.offerEndsAt.slice(0, 16) : "");
+      setNotice(percent === null ? "Offer cleared." : "Offer saved.");
+    } catch (cause) {
+      const grouped = groupServerErrors(cause);
+      if (grouped.byField && Object.keys(grouped.byField).length) {
+        setOfferErrors(grouped);
+      } else {
+        setOfferErrors({ byField: {}, summary: [cause instanceof Error ? cause.message : "Couldn't save the offer."] });
       }
     } finally {
       setBusy(false);
@@ -335,6 +393,36 @@ export default function AdminProductDetailPage() {
       </div>
 
       <section className="mt-6 rounded-2xl border border-border bg-card p-5">
+        <h2 className="mb-4 text-base font-semibold">Offer</h2>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Set a discount for this product. If percent is empty, the product is not offered. The public offers page shows only products with an offer.
+        </p>
+        <form onSubmit={requestOfferSave} noValidate className="grid gap-3 sm:grid-cols-3">
+          <label className={labelClass}>Discount percent
+            <input className={fieldClass} type="number" min="0" max="90" step="1" placeholder="e.g. 20 (0-90)" value={offerPercent} onChange={(e) => setOfferPercent(e.target.value)} aria-invalid={Boolean(offerErrors.byField.offerPercent)} />
+            {offerErrors.byField.offerPercent && <span role="alert" className="text-xs font-normal text-destructive">{offerErrors.byField.offerPercent}</span>}
+          </label>
+          <label className={labelClass}>Label
+            <select className={fieldClass} value={offerLabel} onChange={(e) => setOfferLabel(e.target.value)}>
+              <option value="">No label</option>
+              <option value="Flash deal">Flash deal</option>
+              <option value="Clearance">Clearance</option>
+              <option value="Bundle">Bundle</option>
+            </select>
+          </label>
+          <label className={labelClass}>Ends at
+            <input className={fieldClass} type="datetime-local" value={offerEndsAt} onChange={(e) => setOfferEndsAt(e.target.value)} />
+          </label>
+          {offerErrors.summary.length > 0 && (
+            <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-destructive sm:col-span-3">
+              {offerErrors.summary.map((message) => <li key={message}>{message}</li>)}
+            </ul>
+          )}
+          <div className="sm:col-span-3"><button type="submit" className={outlineActionClass} disabled={busy}>Save offer</button></div>
+        </form>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-border bg-card p-5">
         <h2 className="mb-4 text-base font-semibold">Inventory</h2>
         <form onSubmit={adjustStock} noValidate className="grid gap-3 sm:grid-cols-3">
           <label className={labelClass}>Variant
@@ -381,6 +469,16 @@ export default function AdminProductDetailPage() {
           <button type="button" onClick={() => setArchiveOpen(true)} className={`${outlineActionClass} mt-3 text-destructive`} disabled={busy}>Archive product</button>
         </section>
       )}
+
+      <ConfirmModal
+        open={offerSaveOpen}
+        onClose={() => setOfferSaveOpen(false)}
+        onConfirm={() => void saveOffer()}
+        title="Save this offer?"
+        description="The discount will be applied to this product on the public offers page."
+        confirmLabel="Save offer"
+        loading={busy}
+      />
 
       <ConfirmModal
         open={archiveOpen}

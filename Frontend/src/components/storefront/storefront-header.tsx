@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, ShoppingBag, Store, X } from "lucide-react";
+import { Gift, Menu, ShoppingBag, Store, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -44,6 +44,9 @@ export function StorefrontHeader() {
 
         {/* Desktop nav */}
         <nav aria-label="Store navigation" className="hidden items-center gap-1.5 sm:flex">
+          <Link href="/offers" aria-current={pathname === "/offers" ? "page" : undefined} className={navLinkClass(pathname === "/offers")}>
+            Offers
+          </Link>
           <Link href="/products" aria-current={pathname === "/products" ? "page" : undefined} className={navLinkClass(pathname === "/products")}>
             Shop
           </Link>
@@ -75,6 +78,10 @@ export function StorefrontHeader() {
       {menuOpen && (
         <nav id="store-mobile-nav" aria-label="Mobile store navigation" className="border-t border-border px-4 py-3 sm:hidden">
           <div className="flex flex-col gap-1">
+            <Link href="/offers" aria-current={pathname === "/offers" ? "page" : undefined} className={navLinkClass(pathname === "/offers")}>
+              <Gift size={16} aria-hidden="true" className="mr-2" />
+              Offers
+            </Link>
             <Link href="/products" aria-current={pathname === "/products" ? "page" : undefined} className={navLinkClass(pathname === "/products")}>
               Shop
             </Link>

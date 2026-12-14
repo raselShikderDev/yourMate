@@ -52,6 +52,9 @@ export function productDto(row: AdminProductRow) {
     categoryName: row.category.name,
     brandId: row.brandId,
     brandName: row.brand.name,
+    offerPercent: row.offerPercent,
+    offerLabel: row.offerLabel,
+    offerEndsAt: row.offerEndsAt ? row.offerEndsAt.toISOString() : null,
     variants: row.variants.map((variant) => ({
       id: variant.id,
       sku: variant.sku,
@@ -176,6 +179,9 @@ export async function createProduct(
       status: input.status,
       categoryId: input.categoryId,
       brandId: input.brandId,
+      offerPercent: input.offerPercent ?? null,
+      offerLabel: input.offerLabel ?? null,
+      offerEndsAt: input.offerEndsAt ? new Date(input.offerEndsAt) : null,
       variants: {
         create: input.variants.map((variant, index) => ({
           sku: variant.sku,
@@ -224,6 +230,9 @@ export async function updateProduct(
       ...(input.status !== undefined ? { status: input.status } : {}),
       ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
       ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
+      ...(input.offerPercent !== undefined ? { offerPercent: input.offerPercent } : {}),
+      ...(input.offerLabel !== undefined ? { offerLabel: input.offerLabel } : {}),
+      ...(input.offerEndsAt !== undefined ? { offerEndsAt: input.offerEndsAt ? new Date(input.offerEndsAt) : null } : {}),
     },
     include: productInclude,
   });

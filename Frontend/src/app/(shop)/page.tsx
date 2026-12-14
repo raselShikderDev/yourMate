@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, RotateCcw, ShieldCheck, Truck } from "lucide-react";
 import { actionClass, outlineActionClass } from "@/components/shared/empty-state";
+import { HomeSections } from "@/components/storefront/home-sections";
 import { ProductArt } from "@/components/storefront/product-art";
 
 const trustItems = [
@@ -38,6 +39,8 @@ export default function HomePage() {
           ))}
         </ul>
       </section>
+
+      <HomeSections />
 
       <section className="border-t border-border bg-card px-4 py-12 text-card-foreground sm:px-6">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">

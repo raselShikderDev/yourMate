@@ -28,6 +28,9 @@ const pack: CatalogProductDto = {
   currency: "USD",
   priceFromCents: 7900,
   available: 8,
+  offerPercent: null,
+  offerLabel: null,
+  offerEndsAt: null,
   variants: [
     { id: "10000000-0000-4000-8000-030000000001", name: "Slate", sku: "WP-SLATE", isDefault: true, priceCents: 7900, available: 8 },
     { id: "10000000-0000-4000-8000-030000000002", name: "Dune", sku: "WP-DUNE", isDefault: false, priceCents: 8100, available: 0 },

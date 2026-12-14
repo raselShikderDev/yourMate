@@ -24,6 +24,9 @@ export type CatalogProductDto = {
   currency: "USD";
   priceFromCents: number | null;
   available: number;
+  offerPercent: number | null;
+  offerLabel: string | null;
+  offerEndsAt: string | null;
   variants: CatalogVariantDto[];
 };
 

@@ -260,6 +260,7 @@ async function removeFixtures(db: PrismaClient, fixtures: Fixtures): Promise<voi
 
   await db.$transaction([
     db.auditLog.deleteMany({ where: { entityType: "order", entityId: { in: orderIds } } }),
+    db.orderStatusLog.deleteMany({ where: { orderId: { in: orderIds } } }),
     db.inventoryMovement.deleteMany({ where: { variantId: variant.id } }),
     db.order.deleteMany({ where: { id: { in: orderIds } } }),
     db.address.delete({ where: { id: address.id } }),
@@ -432,5 +433,57 @@ describe("customer and staff orders against PostgreSQL", () => {
       where: { orderId: f.toCancel.id, toStatus: OrderStatus.CANCELLED },
     })).toBe(1);
     expect(await db.auditLog.count({ where: { entityId: f.toCancel.id } })).toBe(1);
+  });
+
+  it("records an immutable staff-only status change log on transition", async () => {
+    const { db, http, f } = context();
+    const staff = await authCookie(f.staff.id, Role.STAFF);
+    const owner = await authCookie(f.owner.id, Role.CUSTOMER);
+    const url = `/api/v1/admin/staff/orders/${f.pending.orderNumber}/transition`;
+
+    const transitioned = await http.post(url).set("Cookie", staff)
+      .set("X-CSRF-Token", csrfToken)
+      .send({ to: "confirmed", reason: "Call to confirm stock" })
+      .expect(200);
+
+    expect(transitioned.body).toMatchObject({ status: "confirmed" });
+    expect(transitioned.body.statusLogs).toHaveLength(1);
+    const log = transitioned.body.statusLogs[0];
+    expect(log).toMatchObject({
+      action: "Shipping edited",
+      note: "Shipping Status: pending → confirmed",
+      status: "confirmed",
+      total: f.pending.totalCents,
+      paymentStatus: "paid",
+    });
+    expect(log.user).toMatchObject({ id: f.staff.id });
+    expect(log.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(log.time).toMatch(/^\d{2}:\d{2}$/);
+
+    // The log row is persisted exactly as reported.
+    const row = await db.orderStatusLog.findUniqueOrThrow({ where: { id: log.id } });
+    expect(row).toMatchObject({
+      orderId: f.pending.id,
+      userId: f.staff.id,
+      action: "Shipping edited",
+      note: "Shipping Status: pending → confirmed",
+      status: "confirmed",
+      total: f.pending.totalCents,
+      paymentStatus: "paid",
+    });
+
+    // Customers never see the status logs (staff-only audit surface).
+    const customerView = await http.get(`/api/v1/account/orders/${f.pending.orderNumber}`)
+      .set("Cookie", owner)
+      .expect(200);
+    expect(customerView.body.statusLogs).toEqual([]);
+
+    // Logs are immutable: no update/delete route exists, and the row cannot be
+    // modified through the order transition endpoint (only created).
+    await http.post(url).set("Cookie", staff)
+      .set("X-CSRF-Token", csrfToken)
+      .send({ to: "shipped", reason: "No direct path from confirmed to shipped" })
+      .expect(409);
+    expect(await db.orderStatusLog.count({ where: { orderId: f.pending.id } })).toBe(1);
   });
 });

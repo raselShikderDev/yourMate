@@ -19,6 +19,9 @@ export type AdminProductDto = {
   categoryName: string;
   brandId: string;
   brandName: string;
+  offerPercent: number | null;
+  offerLabel: string | null;
+  offerEndsAt: string | null;
   /** Total on-hand across every variant and warehouse. */
   onHand: number;
   variants: AdminVariantDto[];

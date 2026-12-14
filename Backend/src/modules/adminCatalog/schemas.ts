@@ -11,6 +11,14 @@ const cents = z.number().int().min(0).max(2_147_483_647);
 
 export const productStatusSchema = z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]);
 
+export const offerLabelSchema = z.enum(["Flash deal", "Clearance", "Bundle"]);
+
+export const offerFields = {
+  offerPercent: z.number().int().min(0).max(90).nullable().optional(),
+  offerLabel: offerLabelSchema.nullable().optional(),
+  offerEndsAt: z.string().datetime().nullable().optional(),
+};
+
 export const variantInputSchema = z.object({
   id: z.string().uuid().optional(),
   sku: z
@@ -32,6 +40,7 @@ export const createProductSchema = z.object({
   categoryId: z.string().uuid(),
   brandId: z.string().uuid(),
   variants: z.array(variantInputSchema).min(1).max(50),
+  ...offerFields,
 }).strict().refine(
   (p) => p.variants.filter((v) => v.isDefault).length <= 1,
   { message: "At most one variant can be the default" },
@@ -44,6 +53,7 @@ export const updateProductSchema = z.object({
   status: productStatusSchema.optional(),
   categoryId: z.string().uuid().optional(),
   brandId: z.string().uuid().optional(),
+  ...offerFields,
 }).strict();
 
 export const createVariantSchema = z.object({

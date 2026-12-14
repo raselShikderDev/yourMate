@@ -35,6 +35,9 @@ export type CatalogProductDto = {
   currency: "USD";
   priceFromCents: number | null;
   available: number;
+  offerPercent: number | null;
+  offerLabel: string | null;
+  offerEndsAt: string | null;
   variants: CatalogVariantDto[];
 };
 
@@ -75,6 +78,9 @@ function productDto(product: CatalogProductRow): CatalogProductDto {
     currency: "USD",
     priceFromCents,
     available: variants.reduce((sum, variant) => sum + variant.available, 0),
+    offerPercent: product.offerPercent,
+    offerLabel: product.offerLabel,
+    offerEndsAt: product.offerEndsAt ? product.offerEndsAt.toISOString() : null,
     variants,
   };
 }

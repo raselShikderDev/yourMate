@@ -56,6 +56,21 @@ const detailSelect = {
     select: { id: true, fromStatus: true, toStatus: true, reason: true, createdAt: true },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   },
+  statusLogs: {
+    select: {
+      id: true,
+      date: true,
+      time: true,
+      action: true,
+      note: true,
+      status: true,
+      total: true,
+      paymentStatus: true,
+      createdAt: true,
+      user: { select: { id: true, firstName: true, lastName: true, email: true } }
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  },
 } satisfies Prisma.OrderSelect;
 
 export type OrderSummaryRow = Prisma.OrderGetPayload<{ select: typeof summarySelect }>;
@@ -170,6 +185,34 @@ export async function recordOrderTransition(
         to: input.to.toLowerCase(),
         reason: input.reason,
       },
+    },
+  });
+}
+
+export async function recordOrderStatusLog(
+  tx: Prisma.TransactionClient,
+  input: {
+    orderId: string;
+    userId: string;
+    action: string;
+    note: string;
+    status: string;
+    total: number | null;
+    paymentStatus: string | null;
+  },
+): Promise<void> {
+  const now = new Date();
+  await tx.orderStatusLog.create({
+    data: {
+      orderId: input.orderId,
+      date: now,
+      time: now,
+      userId: input.userId,
+      action: input.action,
+      note: input.note,
+      status: input.status,
+      total: input.total,
+      paymentStatus: input.paymentStatus,
     },
   });
 }
