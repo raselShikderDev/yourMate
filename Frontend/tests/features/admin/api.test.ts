@@ -47,6 +47,7 @@ const staffDetailStub: StaffOrderDetailDto = {
   },
   items: [],
   statusHistory: [],
+  statusLogs: [],
 };
 
 describe("admin api", () => {

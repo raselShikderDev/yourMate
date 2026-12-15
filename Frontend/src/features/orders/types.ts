@@ -34,10 +34,31 @@ export type OrderHistoryDto = {
   createdAt: string;
 };
 
+export type OrderStatusLogUserDto = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+};
+
+export type OrderStatusLogDto = {
+  id: string;
+  date: string;
+  time: string;
+  action: string;
+  note: string;
+  status: string;
+  total: number | null;
+  paymentStatus: string | null;
+  createdAt: string;
+  user: OrderStatusLogUserDto;
+};
+
 export type OrderDetailDto = OrderSummaryDto & {
   address: OrderAddressDto;
   items: OrderItemDto[];
   statusHistory: OrderHistoryDto[];
+  statusLogs: OrderStatusLogDto[];
 };
 
 export type OrderPageDto = {

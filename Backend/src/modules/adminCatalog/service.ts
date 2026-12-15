@@ -664,3 +664,72 @@ export async function adjustInventory(
     timeout: 10_000,
   });
 }
+
+export type ProductActivityDto = {
+  id: string;
+  createdAt: string;
+  action: string;
+  actor: { firstName: string; lastName: string; email: string } | null;
+  before: unknown;
+  after: unknown;
+  note: string | null;
+};
+
+/**
+ * The audit trail for a product, newest first. Includes the product's own rows
+ * (entityType "product") and every variant row (entityType "product_variant").
+ *
+ * Note: variant-create rows are keyed by productId, while variant-update rows
+ * are keyed by the variant's own id, so the entityId set is the product id plus
+ * the ids of every variant under it.
+ */
+export async function listProductActivity(
+  _actor: { userId: string; ip: string | null },
+  productId: string,
+): Promise<{ items: ProductActivityDto[] }> {
+  const product = await prisma.product.findUnique({ where: { id: productId } });
+  if (!product) throw new NotFoundError("Product not found");
+
+  const variants = await prisma.productVariant.findMany({
+    where: { productId },
+    select: { id: true },
+  });
+  const entityIds = [productId, ...variants.map((variant) => variant.id)];
+
+  const rows = await prisma.auditLog.findMany({
+    where: {
+      OR: [
+        { entityType: "product", entityId: productId },
+        { entityType: "product_variant", entityId: { in: entityIds } },
+      ],
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    include: { user: { select: { firstName: true, lastName: true, email: true } } },
+  });
+
+  return {
+    items: rows.map((row) => {
+      const metadata = (row.metadata ?? {}) as Record<string, unknown>;
+      // Rows with a before/after wrapper (updates, archives, inventory) expose
+      // those directly. Create rows keep their created values in `metadata`, so
+      // surface them as `after` so the UI can show what was created.
+      const hasBefore = Object.prototype.hasOwnProperty.call(metadata, "before");
+      const hasAfter = Object.prototype.hasOwnProperty.call(metadata, "after");
+      return {
+        id: row.id,
+        createdAt: row.createdAt.toISOString(),
+        action: row.action,
+        actor: row.user
+          ? {
+              firstName: row.user.firstName,
+              lastName: row.user.lastName,
+              email: row.user.email,
+            }
+          : null,
+        before: hasBefore ? metadata.before : null,
+        after: hasAfter ? metadata.after : hasBefore ? null : metadata,
+        note: typeof metadata.reason === "string" ? metadata.reason : null,
+      };
+    }),
+  };
+}

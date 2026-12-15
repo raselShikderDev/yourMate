@@ -9,6 +9,17 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/shared/skeletons";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ConfirmModal, ReasonModal } from "@/components/shared/confirmation-modal";
+import { ActivityTable, type ActivityRow } from "@/components/shared/activity-table";
+import {
+  adjustInventory,
+  archiveProduct,
+  createVariant,
+  getAdminProduct,
+  listMovements,
+  listProductActivity,
+  listWarehouses,
+  updateProduct,
+} from "@/features/adminCatalog/api";
 import { apiFieldErrors, groupFieldErrors, stripBodyPrefix, type GroupedFieldErrors } from "@/lib/validation/field-errors";
 import { formatMoney } from "@/lib/money";
 
@@ -18,16 +29,6 @@ const labelClass = "flex flex-col gap-1 text-sm font-semibold";
 
 type Warehouse = { id: string; code: string; name: string };
 type Movement = { id: string; quantity: number; type: string; reason: string | null; createdAt: string };
-
-function problemDetail(text: string): string {
-  try {
-    const parsed = JSON.parse(text) as { detail?: string };
-    if (parsed.detail) return parsed.detail;
-  } catch {
-    // fall through to the raw text
-  }
-  return text || "That action could not be completed.";
-}
 
 /** Strip the backend's `body.` prefix so server errors land on the right field. */
 function groupServerErrors(error: unknown): GroupedFieldErrors {
@@ -79,17 +80,24 @@ export default function AdminProductDetailPage() {
   const [inventoryErrors, setInventoryErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
   const [movements, setMovements] = useState<Movement[]>([]);
 
+  // product activity state
+  const [activity, setActivity] = useState<ActivityRow[]>([]);
+  const [activityError, setActivityError] = useState("");
+
   // confirmation modal state
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
 
-  async function apiFetch(url: string, options: RequestInit = {}) {
-    const response = await fetch(url, { credentials: "include", ...options });
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(problemDetail(text));
+  async function loadActivity() {
+    if (!id) return;
+    setActivityError("");
+    try {
+      const data = await listProductActivity(id);
+      setActivity(data.items);
+    } catch (cause) {
+      setActivity([]);
+      setActivityError(cause instanceof Error ? cause.message : "Couldn't load product activity.");
     }
-    return response.json();
   }
 
   async function loadProduct() {
@@ -97,7 +105,7 @@ export default function AdminProductDetailPage() {
     setLoading(true);
     setError("");
     try {
-      const data = await apiFetch(`/api/v1/admin/catalog/products/${id}`);
+      const data = await getAdminProduct(id);
       setProduct(data);
       setName(data.name);
       setSlug(data.slug);
@@ -107,6 +115,7 @@ export default function AdminProductDetailPage() {
       setOfferLabel(data.offerLabel ?? "");
       setOfferEndsAt(data.offerEndsAt ? data.offerEndsAt.slice(0, 16) : "");
       setAdjustVariantId((current) => current || data.variants[0]?.id || "");
+      await loadActivity();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Couldn't load this product.");
     } finally {
@@ -116,7 +125,7 @@ export default function AdminProductDetailPage() {
 
   useEffect(() => {
     void loadProduct();
-    void apiFetch("/api/v1/admin/catalog/warehouses").then((data) => {
+    void listWarehouses().then((data) => {
       setWarehouses(data.items);
       setAdjustWarehouseId((current) => current || data.items[0]?.id || "");
     }).catch(() => setWarehouses([]));
@@ -125,7 +134,7 @@ export default function AdminProductDetailPage() {
 
   useEffect(() => {
     if (!adjustVariantId) { setMovements([]); return; }
-    void apiFetch(`/api/v1/admin/catalog/variants/${adjustVariantId}/movements`)
+    void listMovements(adjustVariantId)
       .then((data) => setMovements(data.items))
       .catch(() => setMovements([]));
   }, [adjustVariantId]);
@@ -144,13 +153,15 @@ export default function AdminProductDetailPage() {
       return;
     }
     try {
-      const updated = await apiFetch(`/api/v1/admin/catalog/products/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), slug: slug.trim(), description: description.trim(), status }),
+      const updated = await updateProduct(id, {
+        name: name.trim(),
+        slug: slug.trim(),
+        description: description.trim(),
+        status,
       });
       setProduct(updated);
       setNotice("Product updated.");
+      await loadActivity();
     } catch (cause) {
       const grouped = groupServerErrors(cause);
       if (grouped.byField && Object.keys(grouped.byField).length) {
@@ -189,16 +200,13 @@ export default function AdminProductDetailPage() {
     const label = offerLabel.trim() === "" ? null : offerLabel;
     const endsAt = offerEndsAt.trim() === "" ? null : new Date(offerEndsAt).toISOString();
     try {
-      const updated = await apiFetch(`/api/v1/admin/catalog/products/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ offerPercent: percent, offerLabel: label, offerEndsAt: endsAt }),
-      });
+      const updated = await updateProduct(id, { offerPercent: percent, offerLabel: label, offerEndsAt: endsAt });
       setProduct(updated);
       setOfferPercent(updated.offerPercent !== null ? String(updated.offerPercent) : "");
       setOfferLabel(updated.offerLabel ?? "");
       setOfferEndsAt(updated.offerEndsAt ? updated.offerEndsAt.slice(0, 16) : "");
       setNotice(percent === null ? "Offer cleared." : "Offer saved.");
+      await loadActivity();
     } catch (cause) {
       const grouped = groupServerErrors(cause);
       if (grouped.byField && Object.keys(grouped.byField).length) {
@@ -226,10 +234,11 @@ export default function AdminProductDetailPage() {
       return;
     }
     try {
-      await apiFetch(`/api/v1/admin/catalog/products/${id}/variants`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sku: newSku.trim().toUpperCase(), name: newVariantName.trim(), priceCents: cents, isDefault: false }),
+      await createVariant(id, {
+        sku: newSku.trim().toUpperCase(),
+        name: newVariantName.trim(),
+        priceCents: cents,
+        isDefault: false,
       });
       setNewSku(""); setNewVariantName(""); setNewPrice("");
       await loadProduct();
@@ -266,16 +275,18 @@ export default function AdminProductDetailPage() {
     setInventoryErrors({ byField: {}, summary: [] });
     const delta = parseInt(adjustDelta, 10);
     try {
-      await apiFetch("/api/v1/admin/catalog/inventory/adjust", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ variantId: adjustVariantId, warehouseId: adjustWarehouseId, delta, reason }),
+      await adjustInventory({
+        variantId: adjustVariantId,
+        warehouseId: adjustWarehouseId,
+        delta,
+        reason,
       });
       setAdjustDelta("");
       await loadProduct();
-      const data = await apiFetch(`/api/v1/admin/catalog/variants/${adjustVariantId}/movements`);
+      const data = await listMovements(adjustVariantId);
       setMovements(data.items);
       setNotice("Inventory adjusted.");
+      await loadActivity();
     } catch (cause) {
       const grouped = groupServerErrors(cause);
       if (grouped.byField && Object.keys(grouped.byField).length) {
@@ -292,10 +303,11 @@ export default function AdminProductDetailPage() {
     setArchiveOpen(false);
     setBusy(true); setError(""); setNotice("");
     try {
-      const updated = await apiFetch(`/api/v1/admin/catalog/products/${id}/archive`, { method: "POST" });
+      const updated = await archiveProduct(id);
       setProduct(updated);
       setStatus("ARCHIVED");
       setNotice("Product archived.");
+      await loadActivity();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Couldn't archive the product.");
     } finally {
@@ -460,6 +472,12 @@ export default function AdminProductDetailPage() {
             </ul>
           </div>
         )}
+      </section>
+
+      <section className="mt-6 w-full rounded-2xl border border-border bg-card p-5">
+        <h2 className="mb-3 text-base font-semibold">Activity</h2>
+        {activityError && <p role="alert" className="mb-3 text-sm text-destructive">{activityError}</p>}
+        <ActivityTable items={activity} />
       </section>
 
       {product.status !== "ARCHIVED" && (

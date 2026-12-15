@@ -380,4 +380,19 @@ describe.sequential("demo login", () => {
       .expect("Content-Type", /application\/problem\+json/)
       .expect(422);
   });
+
+  it("self-heals a demo account whose role drifted from the requested tier", async () => {
+    await clearLoginCounters();
+    // Seed the demo STAFF account, then re-role it to ADMIN to simulate drift.
+    const staff = await ensureDemoUser("STAFF");
+    await db!.user.update({ where: { id: staff.id }, data: { role: "ADMIN" } });
+    const response = await api.post(`${auth}/demo`)
+      .send({ role: "STAFF" })
+      .expect(200);
+    // The session is issued for the requested tier, not the drifted one.
+    expect(response.body.user.role).toBe("STAFF");
+    // The row is healed back so future demo logins are consistent.
+    const healed = await db!.user.findUniqueOrThrow({ where: { id: staff.id } });
+    expect(healed.role).toBe("STAFF");
+  });
 });
