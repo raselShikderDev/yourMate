@@ -257,67 +257,67 @@ export default function AdminOrderDetailPage() {
               </div>
             </section>
           )}
-
-          {/* Status History Section - Full width, table format */}
-          <section className="w-full rounded-2xl border border-border bg-card p-5">
-            <h2 className="mb-3 text-sm font-semibold">Status History</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-muted/10 sticky top-0 z-10">
-                    <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
-                      Time
-                    </th>
-                    <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
-                      Action
-                    </th>
-                    <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
-                      By whom
-                    </th>
-                    <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
-                      Reason
-                    </th>
-                    <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
-                      Previous (with price)
-                    </th>
-                    <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
-                      Current (with price)
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {statusLogs.map((log) => (
-                    <tr key={log.id} className="border-b border-border">
-                      <td className="text-xs font-medium px-3 py-2">
-                        {log.time} {log.date}
-                      </td>
-                      <td className="text-xs font-medium px-3 py-2">
-                        {log.action || "—"}
-                      </td>
-                      <td className="text-xs font-medium px-3 py-2">
-                        {log.by || "—"}
-                      </td>
-                      <td className="text-xs font-medium px-3 py-2">
-                        {log.note || "—"}
-                      </td>
-                      <td className="text-xs font-medium px-3 py-2">
-                        {log.fromStatus
-                          ? `${readableStatus(log.fromStatus)} $${((log.total ?? order.totalCents) / 100).toFixed(2)}`
-                          : "—"}
-                      </td>
-                      <td className="text-xs font-medium px-3 py-2">
-                        {log.toStatus
-                          ? `${readableStatus(log.toStatus)} $${((log.total ?? order.totalCents) / 100).toFixed(2)}`
-                          : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
         </div>
       </div>
+
+      {/* Status History Section - full width below the summary grid */}
+      <section className="mt-5 w-full rounded-2xl border border-border bg-card p-5">
+        <h2 className="mb-3 text-sm font-semibold">Status History</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="border-b border-border bg-muted/10 sticky top-0 z-10">
+                <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
+                  Time
+                </th>
+                <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
+                  Action
+                </th>
+                <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
+                  By whom
+                </th>
+                <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
+                  Reason
+                </th>
+                <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
+                  Previous (with price)
+                </th>
+                <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
+                  Current (with price)
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {statusLogs.map((log) => (
+                <tr key={log.id} className="border-b border-border">
+                  <td className="text-xs font-medium px-3 py-2">
+                    {log.time} {log.date}
+                  </td>
+                  <td className="text-xs font-medium px-3 py-2">
+                    {log.action || "—"}
+                  </td>
+                  <td className="text-xs font-medium px-3 py-2">
+                    {log.by || "—"}
+                  </td>
+                  <td className="text-xs font-medium px-3 py-2">
+                    {log.note || "—"}
+                  </td>
+                  <td className="text-xs font-medium px-3 py-2">
+                    {log.fromStatus
+                      ? `${readableStatus(log.fromStatus)} $${((log.total ?? order.totalCents) / 100).toFixed(2)}`
+                      : "—"}
+                  </td>
+                  <td className="text-xs font-medium px-3 py-2">
+                    {log.toStatus
+                      ? `${readableStatus(log.toStatus)} $${((log.total ?? order.totalCents) / 100).toFixed(2)}`
+                      : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <ReasonModal
         open={pendingTarget !== null}

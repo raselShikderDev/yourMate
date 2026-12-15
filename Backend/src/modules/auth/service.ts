@@ -130,6 +130,14 @@ export async function demoLogin(role: DemoLoginInput["role"]): Promise<IssuedSes
   if (!user || user.suspended || user.mfaEnabled) {
     throw new NotFoundError("Demo account not available");
   }
+  // Guard against role drift: the demo account's DB role must match the role the
+  // caller requested. Otherwise a one-click "Admin" sign-in could silently grant
+  // SUPER_ADMIN (or vice versa) when a seeded row was later re-roled.
+  if (user.role !== role) {
+    throw new ForbiddenError(
+      `Demo account ${email} is not the ${role} tier (found ${user.role}). Re-seed the demo accounts.`,
+    );
+  }
   return issueSession(user);
 }
 

@@ -380,4 +380,18 @@ describe.sequential("demo login", () => {
       .expect("Content-Type", /application\/problem\+json/)
       .expect(422);
   });
+
+  it("rejects a demo sign-in when the account role drifted from the requested tier", async () => {
+    await clearLoginCounters();
+    // Seed the demo STAFF account, then re-role it to ADMIN to simulate drift.
+    const staff = await ensureDemoUser("STAFF");
+    await db!.user.update({ where: { id: staff.id }, data: { role: "ADMIN" } });
+    const response = await api.post(`${auth}/demo`)
+      .send({ role: "STAFF" })
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(403);
+    expect(response.body.detail).toMatch(/not the STAFF tier/i);
+    // Restore so the other demo tests are unaffected.
+    await db!.user.update({ where: { id: staff.id }, data: { role: "STAFF" } });
+  });
 });

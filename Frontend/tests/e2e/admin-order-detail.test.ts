@@ -120,8 +120,18 @@ test("Admin Order Detail page loads and renders status logs", async ({ page }) =
   // Check that Status History section is visible and full-width
   await expect(page.locator("h2:text('Status History')")).toBeVisible();
 
+  // The status history section must span the full content width (issue 1).
+  const statusSection = page.locator("section:has(h2:text('Status History'))");
+  const container = page.locator("main#admin-content");
+  const sectionBox = await statusSection.boundingBox();
+  const containerBox = await container.boundingBox();
+  expect(sectionBox).not.toBeNull();
+  expect(containerBox).not.toBeNull();
+  // Allow a 2px tolerance: the section sits inside the padded container.
+  expect(Math.abs((sectionBox!.width) - (containerBox!.width - 48))).toBeLessThan(3);
+
   // Check the table structure
-  const statusTable = page.locator("table");
+  const statusTable = statusSection.locator("table");
   await expect(statusTable).toBeVisible();
 
   // Check table headers
