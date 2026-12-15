@@ -130,15 +130,15 @@ export async function demoLogin(role: DemoLoginInput["role"]): Promise<IssuedSes
   if (!user || user.suspended || user.mfaEnabled) {
     throw new NotFoundError("Demo account not available");
   }
-  // Guard against role drift: the demo account's DB role must match the role the
-  // caller requested. Otherwise a one-click "Admin" sign-in could silently grant
-  // SUPER_ADMIN (or vice versa) when a seeded row was later re-roled.
+  // Demo accounts are dedicated fixed-email rows (no password / real data), so
+  // a role that drifted from the requested tier (e.g. a seeded ADMIN row later
+  // re-roled to SUPER_ADMIN) would otherwise silently grant the wrong tier.
+  // Self-heal the account to the requested role so the one-click sign-in always
+  // yields the tier the caller picked and the dashboard label matches.
   if (user.role !== role) {
-    throw new ForbiddenError(
-      `Demo account ${email} is not the ${role} tier (found ${user.role}). Re-seed the demo accounts.`,
-    );
+    await prisma.user.update({ where: { id: user.id }, data: { role } });
   }
-  return issueSession(user);
+  return issueSession({ ...user, role });
 }
 
 export type LoginResult =
