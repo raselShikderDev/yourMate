@@ -42,6 +42,7 @@ const orderDetailStub: OrderDetailDto = {
   },
   items: [],
   statusHistory: [],
+  statusLogs: [],
 };
 
 describe("orders api", () => {

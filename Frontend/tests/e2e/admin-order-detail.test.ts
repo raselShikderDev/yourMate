@@ -1,6 +1,27 @@
 import { test, expect } from "@playwright/test";
 
+// Mock the staff session so the admin layout lets the order detail render.
+async function mockStaffSession(page: import("@playwright/test").Page) {
+  await page.route("**/api/v1/auth/me", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        user: {
+          id: "staff-user-1",
+          email: "staff@yourmate.test",
+          firstName: "Staff",
+          lastName: "Member",
+          role: "ADMIN",
+          mfaEnabled: false,
+        },
+      }),
+    });
+  });
+}
+
 test("Admin Order Detail page loads and renders status logs", async ({ page }) => {
+  await mockStaffSession(page);
   // Mock the API response with statusLogs data
   const mockOrderDetail = {
     id: "10000000-0000-4000-8000-000000000001",
@@ -56,8 +77,8 @@ test("Admin Order Detail page loads and renders status logs", async ({ page }) =
         id: "log-002",
         date: "2026-12-10",
         time: "10:05",
-        action: "status_changed",
-        note: "Shipping edited",
+        action: "Shipping edited",
+        note: "Shipping Status: pending → processing",
         status: "processing",
         total: 8400,
         paymentStatus: "pending",
@@ -88,7 +109,7 @@ test("Admin Order Detail page loads and renders status logs", async ({ page }) =
   await page.goto("/admin/orders/ORD-00123");
 
   // Wait for the page to load
-  await expect(page).toWaitForResponse(
+  await page.waitForResponse(
     (resp) => resp.url().includes("/api/v1/admin/staff/orders/ORD-00123") && resp.status() === 200,
     { timeout: 10000 }
   );
@@ -123,19 +144,21 @@ test("Admin Order Detail page loads and renders status logs", async ({ page }) =
   await expect(rows.nth(1).locator("td").nth(1)).toContainText("order_created");
   await expect(rows.nth(1).locator("td").nth(2)).toContainText("System");
   await expect(rows.nth(1).locator("td").nth(3)).toContainText("Order placed by customer");
-  await expect(rows.nth(1).locator("td").nth(4)).toContainText("pending");
-  await expect(rows.nth(1).locator("td").nth(5)).toContainText("processing");
+  await expect(rows.nth(1).locator("td").nth(4)).toContainText("—");
+  await expect(rows.nth(1).locator("td").nth(5)).toContainText("Pending $84.00");
 
   await expect(rows.nth(2).locator("td")).toHaveCount(6);
   await expect(rows.nth(2).locator("td").nth(0)).toContainText("10:05");
-  await expect(rows.nth(2).locator("td").nth(1)).toContainText("status_changed");
+  await expect(rows.nth(2).locator("td").nth(1)).toContainText("Shipping edited");
   await expect(rows.nth(2).locator("td").nth(2)).toContainText("Staff Member");
-  await expect(rows.nth(2).locator("td").nth(3)).toContainText("Shipping edited");
-  await expect(rows.nth(2).locator("td").nth(4)).toContainText("pending");
-  await expect(rows.nth(2).locator("td").nth(5)).toContainText("processing");
+  await expect(rows.nth(2).locator("td").nth(3)).toContainText("Shipping Status: pending → processing");
+  await expect(rows.nth(2).locator("td").nth(4)).toContainText("Pending $84.00");
+  await expect(rows.nth(2).locator("td").nth(5)).toContainText("Processing $84.00");
 });
 
 test("Admin Order Detail error boundary triggers on API failure", async ({ page }) => {
+  await mockStaffSession(page);
+
   // Mock the API to return 404
   await page.route("**/api/v1/admin/staff/orders/INVALID-ORDER", async (route) => {
     await route.fulfill({
@@ -147,14 +170,11 @@ test("Admin Order Detail error boundary triggers on API failure", async ({ page 
 
   await page.goto("/admin/orders/INVALID-ORDER");
 
-  // Wait for the page to load and show error
-  await expect(page.locator("text=Couldn't load this order")).toBeVisible({ timeout: 5000 });
+  // Wait for the page to load and show the production-grade error boundary
+  await expect(page.locator(".rounded-2xl.border.border-border.bg-card.p-6.max-w-md.mx-auto")).toBeVisible({ timeout: 8000 });
 
-  // Check that error boundary shows error detail and retry button
-  await expect(page.locator(".rounded-2xl.border.border-border.bg-card.p-6.max-w.md.mx.auto")).toBeVisible();
-
-  // Check error detail is shown
-  await expect(page.locator("text-destructive")).toBeVisible();
+  // Check error detail is shown (falls back to the generic message)
+  await expect(page.locator(".text-destructive")).toBeVisible();
 
   // Check Error ID is present
   await expect(page.locator(".monospace")).toBeVisible();
@@ -166,7 +186,7 @@ test("Admin Order Detail error boundary triggers on API failure", async ({ page 
   await page.click("button:has-text('Retry')");
 
   // Should show loading state or redirect
-  await expect(page).toWaitForResponse(
+  await page.waitForResponse(
     (resp) => resp.url().includes("/api/v1/admin/staff/orders/INVALID-ORDER"),
     { timeout: 5000 }
   );

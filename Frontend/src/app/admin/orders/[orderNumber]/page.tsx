@@ -48,9 +48,9 @@ export default function AdminOrderDetailPage() {
   const dispatch = useAppDispatch();
   const params = useParams<{ orderNumber: string }>();
   const orderNumber = typeof params?.orderNumber === "string" ? params.orderNumber : "";
-  const { data: order, status } = useAppSelector((state) => state.adminOrders.detail);
+  const { data: order, status, error: loadError } = useAppSelector((state) => state.adminOrders.detail);
   const mutation = useAppSelector((state) => state.adminOrders.mutation);
-  const [error, setError] = useState("");
+  const [moveError, setMoveError] = useState("");
   const [pendingTarget, setPendingTarget] = useState<OrderStatusValue | null>(null);
   const [apiError, setApiError] = useState<{ detail: string; id: string } | null>(null);
 
@@ -60,7 +60,7 @@ export default function AdminOrderDetailPage() {
 
   async function moveOrder(to: OrderStatusValue, reason: string) {
     if (!orderNumber) return;
-    setError("");
+    setMoveError("");
     setApiError(null);
     try {
       await dispatch(transitionOrder({ orderNumber, to, reason })).unwrap();
@@ -87,15 +87,24 @@ export default function AdminOrderDetailPage() {
     );
   }
 
+  // Production-grade error surface: show the API detail, a unique error ID and a
+  // Retry action instead of a bare line of text.
   if (status === "failed" || !order) {
+    const detail = loadError?.detail ?? "Couldn't load this order.";
     return (
       <div>
         <Link href="/admin/orders" className={outlineActionClass}>
           <ArrowLeft size={16} aria-hidden="true" /> Back to orders
         </Link>
-        <p role="alert" className="mt-5 text-sm text-destructive">
-          Couldn't load this order.
-        </p>
+        <div className="mt-5">
+          <ErrorBoundary
+            errorDetail={detail}
+            errorId={`${Date.now()}`}
+            onRetry={() => {
+              if (orderNumber) void dispatch(loadStaffOrder(orderNumber));
+            }}
+          />
+        </div>
       </div>
     );
   }
@@ -103,26 +112,36 @@ export default function AdminOrderDetailPage() {
   const allowed = ALLOWED[order.status] ?? [];
   const busy = mutation.status === "loading";
 
-  // Extract the latest status log entries for the Status History section
-  const statusLogs = order.statusLogs?.length
-    ? order.statusLogs
-    : order.statusHistory?.map((entry) => ({
+  // Extract the latest status log entries for the Status History section.
+  // Prefer the immutable staff-only statusLogs (the requested audit trail);
+  // fall back to the legacy statusHistory when statusLogs is empty.
+  const statusLogs = (order.statusLogs?.length
+    ? order.statusLogs.map((log) => {
+        // Backend note format: "Shipping Status: <from> → <to>"
+        const arrow = /Status:\s*([a-z]+)\s*→\s*([a-z]+)/i.exec(log.note);
+        return {
+          id: log.id,
+          time: log.time,
+          date: log.date,
+          action: log.action,
+          by: log.user ? `${log.user.firstName} ${log.user.lastName}`.trim() : "System",
+          note: log.note,
+          fromStatus: arrow?.[1] ?? null,
+          toStatus: arrow?.[2] ?? log.status,
+          total: log.total,
+        };
+      })
+    : (order.statusHistory ?? []).map((entry) => ({
         id: entry.id,
-        date: new Intl.DateTimeFormat("en-CA").format(new Date(entry.createdAt)),
-        time: new Intl.DateTimeFormat("en-US", {
-          hour: "2-digit",
-          minute: "2-digit"
-        }).format(new Date(entry.createdAt)),
-        action: "",
-        note: entry.reason || "",
-        status: entry.toStatus,
+        time: formatTime(entry.createdAt),
+        date: formatDate(entry.createdAt),
+        action: "Status changed",
+        by: "System",
+        note: entry.reason ?? "",
+        fromStatus: entry.fromStatus,
+        toStatus: entry.toStatus,
         total: null,
-        paymentStatus: null,
-        createdAt: entry.createdAt,
-        user: entry.changedByUser
-          ? `${entry.changedByUser.firstName || ""} ${entry.changedByUser.lastName || ""}`.trim()
-          : "System",
-      })) || [];
+      }))) ?? [];
 
   return (
     <>
@@ -148,9 +167,9 @@ export default function AdminOrderDetailPage() {
         />
       )}
 
-      {error && (
+      {moveError && (
         <p role="alert" className="mb-4 rounded-xl border border-border bg-background p-3 text-sm text-destructive">
-          {error}
+          {moveError}
         </p>
       )}
 
@@ -243,9 +262,9 @@ export default function AdminOrderDetailPage() {
           <section className="w-full rounded-2xl border border-border bg-card p-5">
             <h2 className="mb-3 text-sm font-semibold">Status History</h2>
             <div className="overflow-x-auto">
-              <table className="w-full collapse">
+              <table className="w-full border-collapse">
                 <thead>
-                  <tr className="border-b border-border bg-muted/10 sticky top-0 top-0 z-10">
+                  <tr className="border-b border-border bg-muted/10 sticky top-0 z-10">
                     <th className="text-left text-xs font-semibold text-muted-foreground px-3 py-2">
                       Time
                     </th>
@@ -267,28 +286,28 @@ export default function AdminOrderDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {statusLogs.map((log, index) => (
+                  {statusLogs.map((log) => (
                     <tr key={log.id} className="border-b border-border">
                       <td className="text-xs font-medium px-3 py-2">
-                        {log.time || ""} {log.date || ""}
+                        {log.time} {log.date}
                       </td>
                       <td className="text-xs font-medium px-3 py-2">
-                        {log.action || ""}
+                        {log.action || "—"}
                       </td>
                       <td className="text-xs font-medium px-3 py-2">
-                        {log.user || ""}
+                        {log.by || "—"}
                       </td>
                       <td className="text-xs font-medium px-3 py-2">
-                        {log.note || ""}
+                        {log.note || "—"}
                       </td>
                       <td className="text-xs font-medium px-3 py-2">
                         {log.fromStatus
-                          ? `${readableStatus(log.fromStatus)} $${(log.total || order.totalCents).toLocaleString()}`
+                          ? `${readableStatus(log.fromStatus)} $${((log.total ?? order.totalCents) / 100).toFixed(2)}`
                           : "—"}
                       </td>
                       <td className="text-xs font-medium px-3 py-2">
                         {log.toStatus
-                          ? `${readableStatus(log.toStatus)} $${(log.total || order.totalCents).toLocaleString()}`
+                          ? `${readableStatus(log.toStatus)} $${((log.total ?? order.totalCents) / 100).toFixed(2)}`
                           : "—"}
                       </td>
                     </tr>
