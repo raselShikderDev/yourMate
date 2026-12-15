@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { actionClass, outlineActionClass } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
-import { listBrands, listCategories } from "@/features/adminCatalog/api";
+import { createProduct, listBrands, listCategories } from "@/features/adminCatalog/api";
 import { apiFieldErrors, groupFieldErrors, stripBodyPrefix, type GroupedFieldErrors } from "@/lib/validation/field-errors";
 
 const fieldClass =
@@ -123,37 +123,23 @@ export default function NewProductPage() {
 
     setBusy(true);
     try {
-      const response = await fetch("/api/v1/admin/catalog/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          name: name.trim(),
-          slug: finalSlug,
-          description: description.trim(),
-          status,
-          categoryId,
-          brandId,
-          variants: parsedVariants,
-        }),
+      const product = await createProduct({
+        name: name.trim(),
+        slug: finalSlug,
+        description: description.trim(),
+        status,
+        categoryId,
+        brandId,
+        variants: parsedVariants,
       });
-      if (!response.ok) {
-        const problem = await response.json().catch(() => null);
-        const grouped = groupServerErrors(problem);
-        if (grouped.byField && Object.keys(grouped.byField).length) {
-          setFieldErrors(grouped.byField);
-        } else {
-          const detail = typeof problem === "object" && problem !== null && "detail" in problem && typeof problem.detail === "string"
-            ? problem.detail
-            : "Couldn't create the product.";
-          setErrors({ byField: {}, summary: [detail] });
-        }
-        return;
-      }
-      const product = await response.json();
       router.push(`/admin/products/${product.id}`);
     } catch (cause) {
-      setErrors({ byField: {}, summary: [cause instanceof Error ? cause.message : "Couldn't create the product."] });
+      const grouped = groupServerErrors(cause);
+      if (grouped.byField && Object.keys(grouped.byField).length) {
+        setFieldErrors(grouped.byField);
+      } else {
+        setErrors({ byField: {}, summary: [cause instanceof Error ? cause.message : "Couldn't create the product."] });
+      }
     } finally {
       setBusy(false);
     }

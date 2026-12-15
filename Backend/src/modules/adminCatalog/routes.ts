@@ -28,6 +28,7 @@ import {
   listBrands,
   listCategories,
   listMovements,
+  listProductActivity,
   listWarehouses,
   updateBrand,
   updateCategory,
@@ -110,6 +111,16 @@ adminCatalogRoutes.post(
   async (req, res) => {
     const { id } = res.locals.validated.params as { id: string };
     res.status(200).json(await archiveProduct(actorFor(req, res), id));
+  },
+);
+
+// The audit trail for a product (its own changes plus its variants' changes).
+adminCatalogRoutes.get(
+  "/products/:id/activity",
+  validate(idParamsSchema, "params"),
+  async (req, res) => {
+    const { id } = res.locals.validated.params as { id: string };
+    res.status(200).json(await listProductActivity(actorFor(req, res), id));
   },
 );
 

@@ -51,6 +51,9 @@ export type UpdateProductInput = Partial<{
   status: ProductStatus;
   categoryId: string;
   brandId: string;
+  offerPercent: number | null;
+  offerLabel: string | null;
+  offerEndsAt: string | null;
 }>;
 
 export async function updateProduct(
@@ -160,4 +163,21 @@ export async function adjustInventory(
   input: AdjustInventoryInput,
 ): Promise<{ variantId: string; warehouseId: string; onHand: number; delta: number }> {
   return apiClient.post(`${base}/inventory/adjust`, input).then((res) => res.data);
+}
+
+// ---- Activity / audit trail ----
+export type ProductActivityDto = {
+  id: string;
+  createdAt: string;
+  action: string;
+  actor: { firstName: string; lastName: string; email: string } | null;
+  before: unknown;
+  after: unknown;
+  note: string | null;
+};
+
+export async function listProductActivity(
+  productId: string,
+): Promise<{ items: ProductActivityDto[] }> {
+  return apiClient.get(`${base}/products/${productId}/activity`).then((res) => res.data);
 }
