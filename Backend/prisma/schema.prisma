@@ -124,6 +124,7 @@ model User {
   supportTickets    SupportTicket[]
   ticketMessages    TicketMessage[]
   ticketStatusLogs  TicketStatusLog[]
+  createdCoupons    Coupon[]            @relation("CreatedCoupons")
   // Optional TOTP multi-factor authentication. `totpSecret` is null when MFA
   // is not enrolled; `mfaEnabled` gates the login challenge.
   totpSecret        String?             @map("totp_secret")
@@ -435,6 +436,9 @@ model Coupon {
   active         Boolean   @default(true)
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+  createdById    String?   @map("created_by_id")
+  createdBy      User?     @relation("CreatedCoupons", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@map("coupons")
 }

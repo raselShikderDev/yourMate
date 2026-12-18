@@ -194,7 +194,7 @@ export async function lockCouponForUpdate(
            "times_redeemed" AS "timesRedeemed",
            "expires_at" AS "expiresAt", "active"
     FROM "coupons"
-    WHERE "code" = ${code}
+    WHERE "code" = ${code} AND "deleted_at" IS NULL
     FOR UPDATE
   `;
   return rows[0] ?? null;

@@ -24,5 +24,9 @@ export const updateCouponSchema = z.object({
   expiresAt: z.string().datetime().nullable().optional(),
 }).strict();
 
+export const idParamsSchema = z.object({
+  id: z.string().uuid(),
+}).strict();
+
 export type CreateCouponInput = z.infer<typeof createCouponSchema>;
 export type UpdateCouponInput = z.infer<typeof updateCouponSchema>;
