@@ -2,6 +2,7 @@
 
 import { Search } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { ConfirmModal } from "@/components/shared/confirmation-modal";
 import { EmptyState, outlineActionClass } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/shared/skeletons";
@@ -21,6 +22,7 @@ export default function AdminCustomersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingUser, setPendingUser] = useState<AdminUserDto | null>(null);
   const pageSize = 20;
 
   async function load() {
@@ -39,10 +41,10 @@ export default function AdminCustomersPage() {
 
   useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [page]);
 
-  async function toggleSuspend(user: AdminUserDto) {
+  async function doToggleSuspend() {
+    if (!pendingUser) return;
+    const user = pendingUser;
     const next = !user.suspended;
-    const verb = next ? "deactivate" : "reinstate";
-    if (!window.confirm(`${verb.charAt(0).toUpperCase() + verb.slice(1)} ${user.email}?`)) return;
     setBusyId(user.id);
     setError("");
     try {
@@ -52,7 +54,12 @@ export default function AdminCustomersPage() {
       setError("Couldn't update this customer.");
     } finally {
       setBusyId(null);
+      setPendingUser(null);
     }
+  }
+
+  async function toggleSuspend(user: AdminUserDto) {
+    setPendingUser(user);
   }
 
   function applySearch(event: FormEvent<HTMLFormElement>) {
@@ -133,6 +140,19 @@ export default function AdminCustomersPage() {
             <span className="text-sm text-muted-foreground">Page {page} of {pageCount}</span>
             <button type="button" className={outlineActionClass} disabled={page >= pageCount || loading} onClick={() => setPage(page + 1)}>Next</button>
           </nav>
+
+          <ConfirmModal
+            open={!!pendingUser}
+            tone="destructive"
+            title={pendingUser ? `${pendingUser.suspended ? "Unblock" : "Block"} ${pendingUser.email}?` : ""}
+            description={pendingUser ? (pendingUser.suspended
+              ? "This customer can act again."
+              : "This customer can still sign in but cannot perform any actions.") : ""}
+            confirmLabel={pendingUser ? (pendingUser.suspended ? "Unblock" : "Block") : ""}
+            loading={!!busyId && busyId === pendingUser?.id}
+            onClose={() => setPendingUser(null)}
+            onConfirm={doToggleSuspend}
+          />
         </>
       )}
     </>
