@@ -565,8 +565,40 @@ git commit -m "fix: address review findings for admin & account portal improveme
 
 ---
 
+## Outcome (as executed)
+
+All twelve tasks were implemented on `feature/order-logs-ui`. A whole-branch
+review found three defects, fixed in `93e6d3f`; browser verification then found
+one more, fixed in `8708a42`:
+
+1. **Customers page 404** — it still called `PATCH /admin/customers/:id`, which
+   this branch removed. Now uses `PATCH /admin/team/users/:id/status`.
+2. **Demotion left access live** — `assignRole` did not revoke refresh sessions
+   when demoting a SUPER_ADMIN, so `/auth/refresh` kept re-issuing an elevated
+   token. Sessions are now revoked inside the demotion transaction.
+3. **Duplicate address rows** — `upsertAddress` read-then-wrote outside a
+   transaction. Now wrapped in `$transaction`.
+4. **Admin saw Super-Admin controls** — the Team page rendered the invite form
+   for Admins (the server 403s it). Now gated behind `isSuperAdmin`.
+
+**Decisions taken on the user's behalf:**
+
+- Suspension does **not** revoke sessions (the user asked that blocked users
+  "can log in but cannot do any actions"), but *demotion* does. Cost if wrong:
+  a demoted user is signed out once.
+- The Team page is Admin-reachable so Admins can block staff; role assignment
+  and admin suspension stay Super-Admin-only server-side. The invite route was
+  also locked to Super Admin, or an Admin could mint another Admin.
+
+**Deferred:** the coupons admin page still uses `window.confirm` (pre-existing,
+outside these six issues); a unique index on `Address.userId` would make the
+address upsert fully race-proof.
+
+**Not verified:** the integration suites were written but never run — they need
+disposable `TEST_DATABASE_URL` / `TEST_REDIS_URL`.
+
 ## Notes for the executor
 
-- Integration tests require `TEST_DATABASE_URL` (a `yourMate_test` Postgres) and `TEST_REDIS_URL` (Redis DB 15); they are disposable — never point them at shared services.
+- Integration tests require `TEST_DATABASE_URL` (a `yourMate_test` Postgres) and `TEST_REDIS_URL` (Redis DB 15); they are disposable — never point at shared services.
 - The frontend proxies `/api/v1/*` to `http://localhost:4000`; to verify UI in a browser run the backend then `bun run dev` in `Frontend`.
 - `Bash(rm -rf *)`, `Bash(mkdir -p *)`, `Bash(touch *)`, `Bash(cp *)`, `Bash(mv *)` are blocked in this environment — use the Write/Edit tools to create files and avoid these shell commands.

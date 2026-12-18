@@ -109,8 +109,14 @@ running first. Open http://localhost:3000.
 - Cart: Shopping cart management
 - Checkout: Multi-step checkout flow
 - Auth: Login and registration
-- Account: Customer order history
-- Admin: Staff order management
+- Account: Overview (editable name, read-only email, saved shipping address,
+  MFA setup), order history, support tickets
+- Admin: A responsive sidebar on desktop and a slide-in drawer on mobile
+  (`Frontend/src/components/admin/sidebar.tsx`), with role-aware links.
+  Pages: Orders, Tickets (status history + reason-gated transitions),
+  Products, Categories, Coupons, Customers, Reports, Settings, Audit log,
+  Team. The Team page gates the invite form and role dropdown to
+  SUPER_ADMIN; Admins see block/unblock for staff only.
 
 ## Technology Stack
 
@@ -144,6 +150,11 @@ running first. Open http://localhost:3000.
 - Refresh tokens are rotated on each use
 - CSRF protection for unsafe methods
 - Rate limiting on authentication endpoints
+- Blocking (`suspended`) is a method-aware write-guard
+  (`requireUnsuspended` in `Backend/src/middleware/auth.ts`): `GET`/`HEAD`/
+  `OPTIONS` pass through, every other method returns 403. Suspension does not
+  revoke sessions; demoting a SUPER_ADMIN does, so elevated access dies
+  immediately.
 
 ### Data Management
 
@@ -182,18 +193,16 @@ bun test
 
 ## Known Limitations
 
-See the "Known limitations (honest)" section in `README.md`:
+`README.md` → "Known limitations (honest)" is the canonical list; do not duplicate
+it here. As of this writing it covers:
 
-- Real payments (simulated only)
-- Tax calculations
-- Coupons and discounts
-- Returns and refunds
-- Product reviews
-- Support tickets
-- Multi-tenancy
-- Real email service
-- MFA authentication (backend enforces `mfa_required` for enrolled accounts;
-  there is **no frontend UI** to enroll or complete MFA from the storefront)
+- Simulated payments (real Stripe requires `PAYMENT_PROVIDER=stripe` + a key)
+- Static shipping rates; no carrier quotes or tracking
+- Single configurable US tax rate (`US_TAX_RATE_BPS`); international orders untaxed
+- Console email unless `SMTP_HOST` / `MAIL_FROM` are configured
+- No multi-tenancy
+- Storefront cart does not survive a reload
+- Integration suites need disposable `TEST_DATABASE_URL` / `TEST_REDIS_URL`
 
 ## Integration Points
 
