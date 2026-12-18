@@ -375,8 +375,10 @@ describe.sequential("demo login", () => {
   });
 
   it("rejects an unsupported role at the schema boundary", async () => {
+    // ADMIN and SUPER_ADMIN are valid demo roles since 14acfbc; use a role the
+    // schema genuinely does not accept.
     await api.post(`${auth}/demo`)
-      .send({ role: "ADMIN" })
+      .send({ role: "OWNER" })
       .expect("Content-Type", /application\/problem\+json/)
       .expect(422);
   });
@@ -450,7 +452,8 @@ describe.sequential("suspended users are read-only", () => {
       .send({ email: staffEmail, password: staffPassword, portal: "staff" })
       .expect(200);
     const session = sessionCookies(login.headers["set-cookie"]);
-    expect(session.access).toMatch(/^[\w-]+$/);
+    // A JWT is three base64url segments joined by dots: header.payload.signature.
+    expect(session.access).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
 
     // Reads are allowed.
     await api.get("/api/v1/admin/staff/tickets")
