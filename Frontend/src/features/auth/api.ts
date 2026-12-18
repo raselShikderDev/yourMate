@@ -1,5 +1,5 @@
 import { apiClient } from "../../lib/api/client";
-import type { AuthResponse, DemoRole, LoginInput, MfaVerifyInput, PublicUser, RegisterInput } from "./types";
+import type { AddressDto, AddressInput, AuthResponse, DemoRole, LoginInput, MfaVerifyInput, PublicUser, RegisterInput } from "./types";
 
 export async function register(input: RegisterInput): Promise<AuthResponse> {
   return apiClient.post('/auth/register', input).then((res) => res.data);
@@ -54,4 +54,19 @@ export async function enableMfa(code: string): Promise<{ recoveryCodes: string[]
 
 export async function disableMfa(password: string): Promise<{ mfaEnabled: boolean }> {
   return apiClient.post('/auth/mfa/disable', { password }).then((res) => res.data);
+}
+
+/** Update the signed-in user's first/last name. Email is not changeable. */
+export async function updateProfile(input: { firstName?: string; lastName?: string }): Promise<AuthResponse> {
+  return apiClient.patch('/account/profile', input).then((res) => res.data);
+}
+
+/** List the signed-in customer's saved shipping address (zero or one). */
+export async function listAddresses(): Promise<{ items: AddressDto[] }> {
+  return apiClient.get('/account/address').then((res) => res.data);
+}
+
+/** Create or replace the signed-in customer's shipping address. */
+export async function upsertAddress(input: AddressInput): Promise<{ address: AddressDto }> {
+  return apiClient.put('/account/address', input).then((res) => res.data);
 }
