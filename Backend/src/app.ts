@@ -13,6 +13,7 @@ import { adminOrderRoutes } from "./modules/admin/routes.js";
 import { adminCatalogRoutes } from "./modules/adminCatalog/routes.js";
 import { adminReportingRoutes } from "./modules/adminReporting/routes.js";
 import { auditRoutes, customerAdminRoutes, peopleRoutes, staffAdminRoutes } from "./modules/adminPeople/routes.js";
+import { accountAddressRoutes, accountProfileRoutes } from "./modules/account/routes.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { cartRoutes } from "./modules/cart/routes.js";
 import { catalogRoutes } from "./modules/catalog/routes.js";
@@ -104,6 +105,10 @@ app.use("/api/v1/admin", adminReportingRoutes);
 app.use("/api/v1/store", reviewRoutes);
 
 app.use("/api/v1/account", requireAuth, requireCustomer, requireUnsuspended, requireCsrf);
+// Profile/address routes register BEFORE the orders/tickets mounts so the
+// middleware chain above runs first and the principal is in res.locals.
+app.use("/api/v1/account/profile", accountProfileRoutes);
+app.use("/api/v1/account/address", accountAddressRoutes);
 app.use("/api/v1/account/orders", customerOrderRoutes);
 app.use("/api/v1/account/tickets", customerTicketRoutes);
 
