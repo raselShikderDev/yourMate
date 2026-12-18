@@ -160,12 +160,17 @@ export default function AdminTeamPage() {
       <PageHeader
         eyebrow="yourMate / people"
         title="Team"
-        description="Invite back-office users and assign roles. Role changes are Super-Admin-only."
+        description={
+          isSuperAdmin
+            ? "Invite back-office users, assign roles, and block or unblock staff."
+            : "Block or unblock staff members. Inviting users and changing roles are Super-Admin-only."
+        }
       />
 
       {notice && <p role="status" className="mb-4 rounded-xl border border-border bg-card p-3 text-sm">{notice}</p>}
       {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
 
+      {isSuperAdmin && (
       <section className="mb-6 rounded-2xl border border-border bg-card p-5">
         <h2 className="mb-4 text-base font-semibold">Invite a team member</h2>
         <form onSubmit={invite} noValidate className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -187,6 +192,7 @@ export default function AdminTeamPage() {
           )}
         </form>
       </section>
+      )}
 
       {loading && items.length === 0 ? (
         <div role="status" className="space-y-2">
