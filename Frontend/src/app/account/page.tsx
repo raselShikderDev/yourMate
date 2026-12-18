@@ -287,7 +287,11 @@ function AddressCard() {
         });
       }
     } catch (err) {
-      setLoadError(problemDetail(err));
+      setLoadError(
+        typeof err === "object" && err !== null && "detail" in err && typeof err.detail === "string"
+          ? err.detail
+          : "We couldn't load your shipping address. Check your connection and try again.",
+      );
     } finally {
       setLoading(false);
     }
