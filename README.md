@@ -122,8 +122,10 @@ Four tiers, each inheriting everything below it:
 
 Role escalation and role assignment are Super-Admin-only. An Admin can reach
 the Team page to block/unblock staff, but the role dropdown and the invite form
-are Super-Admin-only. The backend enforces the role on every request; hiding a
-control in the frontend is UX only — the server re-checks.
+are Super-Admin-only. **No one can change their own role** — `assignRole`
+returns `403` for a self-targeted request, and the dropdown is disabled on your
+own row. The backend enforces the role on every request; hiding a control in
+the frontend is UX only — the server re-checks.
 
 **Blocking (suspension).** A blocked user can still sign in and read data, but
 every write (`POST`/`PATCH`/`PUT`/`DELETE`) returns `403`. Reads are allowed.
@@ -214,10 +216,11 @@ All paths below are relative to `/api/v1`. Responses use
 
 | Method | Path | Body | Success | Notes |
 |---|---|---|---|---|
-| `GET` | `/admin/coupons` | — | `200 { items: Coupon[] }` | |
-| `POST` | `/admin/coupons` | `{ code, percentOffBps, flatAmountCents, minSubtotalCents, maxRedemptions, expiry }` | `201` created coupon | |
-| `PATCH` | `/admin/coupons/:id` | — | `200` updated coupon | |
-| `DELETE` | `/admin/coupons/:id` | — | `200` deleted coupon | |
+| `GET` | `/admin/coupons?scope=available\|deleted` | — | `200 { items: Coupon[] }` | Defaults to `available` (active + deactivated). Purges rows deleted more than 6 months ago. |
+| `GET` | `/admin/coupons/:id/activity` | — | `200` audit entries | Who created/changed/deleted it, and when |
+| `POST` | `/admin/coupons` | `{ code, percentOffBps, amountOffCents, minSubtotalCents, maxRedemptions, expiresAt, active }` | `201` created coupon | Records `createdById` and a `coupon.create` audit entry |
+| `PATCH` | `/admin/coupons/:id` | any create field | `200` updated coupon | `409` if the coupon is soft-deleted |
+| `DELETE` | `/admin/coupons/:id` | — | `200` soft-deleted coupon | Sets `deletedAt`; never erases. `409` if already deleted |
 
 ### Admin catalog (requireAdmin)
 
@@ -308,11 +311,15 @@ All paths below are relative to `/api/v1`. Responses use
 - **Multi-tenancy** is not built — this is a single-retailer deployment.
 - **Real email service** requires configuration. Without `SMTP_HOST` and
   `MAIL_FROM`, order confirmations and status changes are logged to the console.
-- **Integration test suites require disposable services.** They need
-  `TEST_DATABASE_URL` (a database named `yourMate_test`) and `TEST_REDIS_URL`
-  (Redis DB 15). They are not run by `bun test` alone.
-- **Coupons admin page** still uses `window.confirm` for deletion; other admin
-  pages use the shared confirmation modals.
+- **Integration test suites require local services.** They refuse any
+  non-loopback host or database not named `yourMate_test` (Redis must be DB 15),
+  so they cannot touch Neon. `README.md`'s test section and `CLAUDE.md` give the
+  exact Docker commands. Last verified run: 7 files, 55 tests, all passing.
+- **Coupons are soft-deleted, not erased.** A deleted coupon is read-only and is
+  purged automatically after six months; the purge runs when the coupon list is
+  loaded, since this build has no scheduler.
+- **Coupons created before the activity feature** show "(creator not recorded)" —
+  `createdById` is null for them.
 - **Storefront product images** lazy-load; grid renders without images initially;
   skeletons are shown while loading.
 - **Cart/session state** does not persist across reloads (storefront only).
