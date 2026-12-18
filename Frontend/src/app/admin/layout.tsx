@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ComponentType, type ReactNode } from "react";
 import { loadProfile, signOut } from "@/features/auth/slice";
 import { isBackOfficeRole, type Role } from "@/features/auth/types";
+import { roleLabel } from "@/components/shared/confirmation-modal";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 type NavItem = {
@@ -113,7 +114,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <ArrowLeft size={17} aria-hidden="true" />
             yourMate
             <span className="rounded-full bg-accent px-2.5 py-1 text-xs text-accent-foreground">
-              {user.role === "SUPER_ADMIN" ? "Super Admin" : user.role === "ADMIN" ? "Admin" : "Staff"}
+              {roleLabel(user.role)}
             </span>
           </Link>
 

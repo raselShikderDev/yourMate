@@ -222,6 +222,10 @@ export type DemoRoleCard = {
   plate: string;
 };
 
+export function roleLabel(role: "CUSTOMER" | "STAFF" | "ADMIN" | "SUPER_ADMIN"): string {
+  return { CUSTOMER: "Customer", STAFF: "Staff", ADMIN: "Admin", SUPER_ADMIN: "Super Admin" }[role];
+}
+
 export const DEMO_ROLE_CARDS: DemoRoleCard[] = [
   {
     role: "CUSTOMER",
@@ -242,14 +246,14 @@ export const DEMO_ROLE_CARDS: DemoRoleCard[] = [
     title: "Admin",
     subtitle: "Access the admin dashboard for order management.",
     Icon: ShieldCheck,
-    plate: "bg-violet-100 text-violet-700",
+    plate: "bg-amber-100 text-amber-700",
   },
   {
     role: "SUPER_ADMIN",
     title: "Super Admin",
     subtitle: "Full system access with superuser privileges.",
     Icon: Star,
-    plate: "bg-amber-100 text-amber-700",
+    plate: "bg-violet-100 text-violet-700",
   },
 ];
 
