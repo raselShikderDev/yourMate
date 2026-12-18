@@ -100,7 +100,12 @@ Replace the wrapping header pill nav in `admin/layout.tsx` with:
   append-only log) over deriving history from `TicketMessage`. Reason: messages
   don't carry status/actor/reason; a dedicated table keeps history honest.
 
-## Left to the builder
-- Exact Prisma migration name for `TicketStatusLog`.
-- Reusing `ActivityTable` vs. a new ticket-specific history component (builder's
-  call; the ticket log has a reason and actor like ActivityTable's rows).
+## Left to the builder — resolved
+
+- **Migration name:** `20261218054002_add_ticket_status_logs`, table
+  `ticket_status_logs`. Applied.
+- **`ActivityTable` vs. a ticket-specific history:** a dedicated table was
+  written inside the ticket detail page. `ActivityTable` is shaped around
+  product/order `before`/`after` payloads, whereas ticket logs carry
+  `fromStatus` → `toStatus` plus a reason, so reusing it would have meant
+  reshaping its props for one caller.
