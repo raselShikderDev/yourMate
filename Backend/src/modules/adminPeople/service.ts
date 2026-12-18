@@ -13,7 +13,6 @@ import type {
   CustomerQuery,
   InviteStaffInput,
   StaffQuery,
-  UpdateCustomerInput,
 } from "./schemas.js";
 
 function publicUser(user: {
@@ -95,17 +94,44 @@ export async function getCustomer(id: string): Promise<AdminUserDto> {
   return publicUser(user);
 }
 
-export async function updateCustomer(
-  actor: { userId: string; ip: string | null },
+/**
+ * Role-aware user status update (suspend / reinstate / update name).
+ *
+ * Rules:
+ * - Target must exist.
+ * - If target.role is CUSTOMER or STAFF: ADMIN+ may change (route enforces
+ *   the ADMIN+ gate; the service enforces the target tier).
+ * - If target.role is ADMIN or SUPER_ADMIN: only a SUPER_ADMIN may change.
+ * - A user cannot suspend themselves (guard actor.userId !== id).
+ * - When suspending, do NOT revoke refresh sessions (decision 1).
+ * - Keep an AuditLog with action people.user.suspend / people.user.reinstate /
+ *   people.user.update, entityType "user", entityId id, metadata { email, changes }.
+ */
+export async function updateUserStatus(
+  actor: { userId: string; role: Role; ip: string | null },
   id: string,
-  input: UpdateCustomerInput,
+  input: { suspended?: boolean; firstName?: string; lastName?: string },
 ): Promise<AdminUserDto> {
-  const existing = await prisma.user.findUnique({ where: { id } });
-  if (!existing) throw new NotFoundError("Customer not found");
-  if (existing.role !== Role.CUSTOMER) {
-    throw new ValidationError([
-      { field: "id", message: "This account is not a customer" },
-    ]);
+  const target = await prisma.user.findUnique({ where: { id } });
+  if (!target) throw new NotFoundError("User not found");
+
+  // Self-suspension guard: a user cannot suspend themselves.
+  if (actor.userId === target.id && input.suspended === true) {
+    throw new ForbiddenError("You cannot suspend your own account");
+  }
+
+  // Target-tier gating: ADMIN/SUPER_ADMIN targets are SUPER_ADMIN-only.
+  // CUSTOMER/STAFF targets are ADMIN+ (the route already enforces ADMIN+;
+  // this is a defensive check so the service is self-contained).
+  if (target.role === Role.ADMIN || target.role === Role.SUPER_ADMIN) {
+    if (actor.role !== Role.SUPER_ADMIN) {
+      throw new ForbiddenError("Only a Super Admin may change this user's status");
+    }
+  } else {
+    // CUSTOMER / STAFF targets.
+    if (actor.role !== Role.ADMIN && actor.role !== Role.SUPER_ADMIN) {
+      throw new ForbiddenError("Admin access is required to change this user's status");
+    }
   }
 
   const user = await prisma.$transaction(async (tx) => {
@@ -118,22 +144,34 @@ export async function updateCustomer(
       },
     });
 
-    // Suspending revokes every refresh session so an active session cannot persist.
+    // Determine audit action and metadata changes
+    let action: string;
+    const changes: {
+      suspended?: boolean;
+      firstName?: string;
+      lastName?: string;
+    } = {};
+
+    if (input.suspended !== undefined) changes.suspended = input.suspended;
+    if (input.firstName !== undefined) changes.firstName = input.firstName;
+    if (input.lastName !== undefined) changes.lastName = input.lastName;
+
     if (input.suspended === true) {
-      await tx.refreshSession.updateMany({
-        where: { userId: id, isRevoked: false },
-        data: { isRevoked: true },
-      });
+      action = "people.user.suspend";
+    } else if (input.suspended === false) {
+      action = "people.user.reinstate";
+    } else {
+      action = "people.user.update";
     }
 
     await tx.auditLog.create({
       data: {
         userId: actor.userId,
-        action: input.suspended === true ? "people.customer.suspend" : input.suspended === false ? "people.customer.reinstate" : "people.customer.update",
+        action,
         entityType: "user",
         entityId: id,
         ipAddress: actor.ip,
-        metadata: { email: existing.email, changes: input },
+        metadata: { email: target.email, changes },
       },
     });
 

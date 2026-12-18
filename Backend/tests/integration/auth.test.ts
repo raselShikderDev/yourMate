@@ -396,3 +396,85 @@ describe.sequential("demo login", () => {
     expect(healed.role).toBe("STAFF");
   });
 });
+
+describe.sequential("suspended users are read-only", () => {
+  it("lets a suspended user sign in but blocks their writes", async () => {
+    await clearLoginCounters();
+
+    // A staff account that will be suspended, plus a customer who owns a ticket.
+    const staffEmail = `suspend-staff-${randomUUID()}@yourMate.test`;
+    const staffPassword = randomBytes(24).toString("base64url");
+    emails.push(staffEmail.toLowerCase());
+    const staff = await db!.user.create({
+      data: {
+        email: staffEmail.toLowerCase(),
+        passwordHash: await hashPassword(staffPassword, { algorithm: "argon2id" }),
+        firstName: "Suspend",
+        lastName: "Staff",
+        role: "STAFF",
+        suspended: true,
+      },
+    });
+
+    const customerEmail = `suspend-cust-${randomUUID()}@yourMate.test`;
+    emails.push(customerEmail.toLowerCase());
+    const customer = await db!.user.create({
+      data: {
+        email: customerEmail.toLowerCase(),
+        passwordHash: await hashPassword(randomBytes(24).toString("base64url"), {
+          algorithm: "argon2id",
+        }),
+        firstName: "Suspend",
+        lastName: "Customer",
+        role: "CUSTOMER",
+      },
+    });
+
+    const ticket = await db!.supportTicket.create({
+      data: {
+        userId: customer.id,
+        subject: "Write-guard check",
+        status: "OPEN",
+        messages: {
+          create: {
+            authorId: customer.id,
+            authorRole: "CUSTOMER",
+            body: "Is anyone there?",
+          },
+        },
+      },
+    });
+
+    // Suspended staff still signs in and receives a session (decision 1).
+    const login = await api.post(`${auth}/login`)
+      .send({ email: staffEmail, password: staffPassword, portal: "staff" })
+      .expect(200);
+    const session = sessionCookies(login.headers["set-cookie"]);
+    expect(session.access).toMatch(/^[\w-]+$/);
+
+    // Reads are allowed.
+    await api.get("/api/v1/admin/staff/tickets")
+      .set("Cookie", `access_token=${session.access}`)
+      .expect(200);
+
+    // A write is rejected by the write-guard with 403.
+    await api.post(`/api/v1/admin/staff/tickets/${ticket.id}/reply`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send({ body: "Should be blocked" })
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(403);
+
+    // A suspended STAFF cannot transition a ticket (write-guard on /admin/staff).
+    await api.post(`/api/v1/admin/staff/tickets/${ticket.id}/transition`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send({ to: "in_progress", reason: "Blocked transition" })
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(403);
+
+    // The session is NOT revoked on suspension (decision 1): the refresh token
+    // still works even after the account was suspended.
+    await refreshWith(session).expect(200);
+  }, 25_000);
+});

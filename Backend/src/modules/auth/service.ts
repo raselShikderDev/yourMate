@@ -127,7 +127,7 @@ export async function demoLogin(role: DemoLoginInput["role"]): Promise<IssuedSes
     SUPER_ADMIN: "superadmin@yourMate.test",
   }[role];
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || user.suspended || user.mfaEnabled) {
+  if (!user || user.mfaEnabled) {
     throw new NotFoundError("Demo account not available");
   }
   // Demo accounts are dedicated fixed-email rows (no password / real data), so
@@ -222,11 +222,7 @@ export async function login(
     throw new UnauthorizedError("Invalid email or password");
   }
 
-  // A suspended account cannot sign in at all.
-  if (user.suspended) {
-    throw new ForbiddenError("This account has been deactivated");
-  }
-
+  
   // Role/portal gate: staff cannot use the customer page, customers cannot use
   // the admin page. Password was already correct so this is an explicit redirect.
   if (!portalMatches(input.portal, user.role)) {

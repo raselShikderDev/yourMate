@@ -7,6 +7,8 @@ type Database = typeof import("../../src/lib/prisma.js").prisma;
 let db: Database | undefined;
 let customerId: string;
 let staffId: string;
+let adminId: string;
+let superAdminId: string;
 let otherCustomerId: string;
 
 function database(): Database {
@@ -68,6 +70,24 @@ beforeAll(async () => {
       role: Role.STAFF,
     },
   })).id;
+  adminId = (await database().user.create({
+    data: {
+      email: `${randomUUID()}@admin.example.test`,
+      passwordHash: "x".repeat(64),
+      firstName: "Ticket",
+      lastName: "Admin",
+      role: Role.ADMIN,
+    },
+  })).id;
+  superAdminId = (await database().user.create({
+    data: {
+      email: `${randomUUID()}@superadmin.example.test`,
+      passwordHash: "x".repeat(64),
+      firstName: "Ticket",
+      lastName: "SuperAdmin",
+      role: Role.SUPER_ADMIN,
+    },
+  })).id;
 }, 20_000);
 
 afterAll(async () => {
@@ -77,7 +97,7 @@ afterAll(async () => {
         where: { ticket: { userId: { in: [customerId, otherCustomerId] } } },
       });
       await db.supportTicket.deleteMany({ where: { userId: { in: [customerId, otherCustomerId] } } });
-      await db.user.deleteMany({ where: { id: { in: [customerId, otherCustomerId, staffId] } } });
+      await db.user.deleteMany({ where: { id: { in: [customerId, otherCustomerId, staffId, adminId, superAdminId] } } });
     }
   } finally {
     await db?.$disconnect();
@@ -204,5 +224,117 @@ describe("support tickets", () => {
     expect(parsed.success).toBe(false);
     expect(ticketTransitionSchema.safeParse({ to: "resolved", reason: "  " }).success).toBe(false);
     expect(ticketTransitionSchema.safeParse({ to: "resolved", reason: "Fixed" }).success).toBe(true);
+  }, 20_000);
+
+  it("lets an ADMIN suspend a STAFF user but a STAFF cannot suspend an ADMIN", async () => {
+    const { updateUserStatus } = await import("../../src/modules/adminPeople/service.js");
+
+    // ADMIN can suspend a STAFF target (ADMIN+ tier allows CUSTOMER/STAFF).
+    const suspendedStaff = await updateUserStatus(
+      { userId: adminId, role: Role.ADMIN, ip: null },
+      staffId,
+      { suspended: true },
+    );
+    expect(suspendedStaff.suspended).toBe(true);
+
+    // A STAFF cannot suspend an ADMIN target (ADMIN/SUPER_ADMIN are SUPER_ADMIN-only).
+    await expect(
+      updateUserStatus(
+        { userId: staffId, role: Role.STAFF, ip: null },
+        adminId,
+        { suspended: true },
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+
+    // An ADMIN cannot suspend an ADMIN target either (SUPER_ADMIN-only).
+    await expect(
+      updateUserStatus(
+        { userId: adminId, role: Role.ADMIN, ip: null },
+        adminId,
+        { suspended: true },
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+
+    // Reinstate the staff member and verify an audit log was written.
+    const reinstated = await updateUserStatus(
+      { userId: adminId, role: Role.ADMIN, ip: "10.0.0.2" },
+      staffId,
+      { suspended: false },
+    );
+    expect(reinstated.suspended).toBe(false);
+    const audit = await database().auditLog.findFirst({
+      where: { action: "people.user.reinstate", entityId: staffId },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(audit).toMatchObject({ userId: adminId, entityType: "user" });
+  }, 20_000);
+
+  it("lets a SUPER_ADMIN suspend an ADMIN but not themselves", async () => {
+    const { updateUserStatus } = await import("../../src/modules/adminPeople/service.js");
+
+    // SUPER_ADMIN can suspend an ADMIN target.
+    const suspendedAdmin = await updateUserStatus(
+      { userId: superAdminId, role: Role.SUPER_ADMIN, ip: null },
+      adminId,
+      { suspended: true },
+    );
+    expect(suspendedAdmin.suspended).toBe(true);
+
+    // A Super Admin cannot suspend themselves.
+    await expect(
+      updateUserStatus(
+        { userId: superAdminId, role: Role.SUPER_ADMIN, ip: null },
+        superAdminId,
+        { suspended: true },
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+
+    // Reinstate the admin and verify the suspend audit log.
+    await updateUserStatus(
+      { userId: superAdminId, role: Role.SUPER_ADMIN, ip: null },
+      adminId,
+      { suspended: false },
+    );
+    const audit = await database().auditLog.findFirst({
+      where: { action: "people.user.suspend", entityId: adminId },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(audit).toMatchObject({ userId: superAdminId, entityType: "user" });
+    expect(audit?.metadata).toMatchObject({ email: expect.any(String), changes: { suspended: true } });
+  }, 20_000);
+
+  it("does not revoke refresh sessions when suspending (decision 1)", async () => {
+    const { updateUserStatus } = await import("../../src/modules/adminPeople/service.js");
+
+    // Give the staff member an active refresh session.
+    const session = await database().refreshSession.create({
+      data: {
+        userId: staffId,
+        familyId: randomUUID(),
+        tokenHash: "deadbeef".repeat(8),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    // Suspend the staff member.
+    await updateUserStatus(
+      { userId: adminId, role: Role.ADMIN, ip: null },
+      staffId,
+      { suspended: true },
+    );
+
+    // The refresh session must still be active (not revoked).
+    const stillActive = await database().refreshSession.findUniqueOrThrow({
+      where: { id: session.id },
+    });
+    expect(stillActive.isRevoked).toBe(false);
+
+    // Reinstate for the teardown/other tests.
+    await updateUserStatus(
+      { userId: adminId, role: Role.ADMIN, ip: null },
+      staffId,
+      { suspended: false },
+    );
+    await database().refreshSession.deleteMany({ where: { userId: staffId } });
   }, 20_000);
 });

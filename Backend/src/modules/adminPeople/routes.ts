@@ -3,6 +3,7 @@ import { Router } from "express";
 import type { AuthPrincipal } from "../../middleware/auth.js";
 import { limitAdminWrite } from "../../middleware/rate-limit.js";
 import { validate } from "../../middleware/validate.js";
+import { requireSuperAdmin } from "../../middleware/auth.js";
 import {
   assignRoleSchema,
   auditQuerySchema,
@@ -10,7 +11,7 @@ import {
   idParamsSchema,
   inviteStaffSchema,
   staffQuerySchema,
-  updateCustomerSchema,
+  updateUserSchema,
 } from "./schemas.js";
 import {
   assignRole,
@@ -19,14 +20,16 @@ import {
   listAuditLog,
   listCustomers,
   listStaff,
-  updateCustomer,
+  updateUserStatus,
 } from "./service.js";
 
 export const customerAdminRoutes = Router();
 
+export const peopleRoutes = Router();
+
 function actorFor(req: Request, res: Response) {
-  const { userId } = res.locals.auth as AuthPrincipal;
-  return { userId, ip: req.ip ?? req.socket.remoteAddress ?? null };
+  const { userId, role } = res.locals.auth as AuthPrincipal;
+  return { userId, role, ip: req.ip ?? req.socket.remoteAddress ?? null };
 }
 
 customerAdminRoutes.get(
@@ -47,19 +50,19 @@ customerAdminRoutes.get(
   },
 );
 
-customerAdminRoutes.patch(
-  "/:id",
-  validate(idParamsSchema, "params"),
-  validate(updateCustomerSchema),
-  async (req, res) => {
-    const { id } = res.locals.validated.params as { id: string };
-    const input = res.locals.validated.body as import("./schemas.js").UpdateCustomerInput;
-    res.status(200).json(await updateCustomer(actorFor(req, res), id, input));
-  },
-);
-
 /** Super-Admin-only: list back-office users, invite, and assign roles. */
 export const staffAdminRoutes = Router();
+
+peopleRoutes.patch(
+  "/:id/status",
+  validate(idParamsSchema, "params"),
+  validate(updateUserSchema),
+  async (req, res) => {
+    const { id } = res.locals.validated.params as { id: string };
+    const input = res.locals.validated.body as import("./schemas.js").UpdateUserInput;
+    res.status(200).json(await updateUserStatus(actorFor(req, res), id, input));
+  },
+);
 
 staffAdminRoutes.get(
   "/",
@@ -72,6 +75,7 @@ staffAdminRoutes.get(
 
 staffAdminRoutes.post(
   "/invite",
+  requireSuperAdmin,
   limitAdminWrite,
   validate(inviteStaffSchema),
   async (req, res) => {
@@ -82,6 +86,7 @@ staffAdminRoutes.post(
 
 staffAdminRoutes.post(
   "/:id/role",
+  requireSuperAdmin,
   limitAdminWrite,
   validate(idParamsSchema, "params"),
   validate(assignRoleSchema),
