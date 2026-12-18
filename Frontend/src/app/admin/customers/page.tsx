@@ -32,8 +32,12 @@ export default function AdminCustomersPage() {
       const data = await listCustomers({ page, pageSize, ...(search.trim() ? { q: search.trim() } : {}) });
       setItems(data.items);
       setTotal(data.total);
-    } catch {
-      setError("Couldn't load customers.");
+    } catch (cause) {
+      const detail =
+        typeof cause === "object" && cause !== null && "detail" in cause && typeof (cause as { detail: unknown }).detail === "string"
+          ? (cause as { detail: string }).detail
+          : "Couldn't load customers.";
+      setError(detail);
     } finally {
       setLoading(false);
     }
@@ -50,8 +54,12 @@ export default function AdminCustomersPage() {
     try {
       const updated = await updateUserStatus(user.id, { suspended: next });
       setItems((previous) => previous.map((item) => (item.id === updated.id ? updated : item)));
-    } catch {
-      setError("Couldn't update this customer.");
+    } catch (cause) {
+      const detail =
+        typeof cause === "object" && cause !== null && "detail" in cause && typeof (cause as { detail: unknown }).detail === "string"
+          ? (cause as { detail: string }).detail
+          : "Couldn't update this customer.";
+      setError(detail);
     } finally {
       setBusyId(null);
       setPendingUser(null);
