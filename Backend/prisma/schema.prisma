@@ -82,8 +82,9 @@ model SupportTicket {
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
 
-  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages TicketMessage[]
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages   TicketMessage[]
+  statusLogs TicketStatusLog[]
 
   @@index([userId])
   @@index([status])
@@ -115,23 +116,24 @@ model User {
   refreshSessions  RefreshSession[]
   carts            Cart[]
   addresses        Address[]
-  orders           Order[]
-  auditLogs        AuditLog[]
-  statusHistories  OrderStatusHistory[]
-  orderStatusLogs  OrderStatusLog[]
-  reviews          Review[]
-  supportTickets   SupportTicket[]
-  ticketMessages   TicketMessage[]
+  orders            Order[]
+  auditLogs         AuditLog[]
+  statusHistories   OrderStatusHistory[]
+  orderStatusLogs   OrderStatusLog[]
+  reviews           Review[]
+  supportTickets    SupportTicket[]
+  ticketMessages    TicketMessage[]
+  ticketStatusLogs  TicketStatusLog[]
   // Optional TOTP multi-factor authentication. `totpSecret` is null when MFA
   // is not enrolled; `mfaEnabled` gates the login challenge.
-  totpSecret       String?              @map("totp_secret")
-  mfaEnabled       Boolean              @default(false) @map("mfa_enabled")
-  recoveryCodes    String[]             @map("recovery_codes")
+  totpSecret        String?             @map("totp_secret")
+  mfaEnabled        Boolean             @default(false) @map("mfa_enabled")
+  recoveryCodes     String[]            @map("recovery_codes")
   // When true the account cannot sign in or refresh; existing sessions are
   // revoked on suspension. Used to deactivate a customer or back-office user.
-  suspended        Boolean              @default(false)
-  createdAt        DateTime             @default(now()) @map("created_at")
-  updatedAt        DateTime             @updatedAt @map("updated_at")
+  suspended         Boolean             @default(false)
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
 
   @@map("users")
 }
@@ -497,4 +499,21 @@ model StoreSetting {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("store_settings")
+}
+
+/// Immutable audit trail of ticket status transitions (who, when, from, to, why).
+model TicketStatusLog {
+  id          String   @id @default(uuid())
+  ticketId    String   @map("ticket_id")
+  fromStatus  TicketStatus? @map("from_status")
+  toStatus    TicketStatus  @map("to_status")
+  actorUserId String?  @map("actor_user_id")
+  reason      String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  ticket   SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actor    User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+  @@map("ticket_status_logs")
 }
