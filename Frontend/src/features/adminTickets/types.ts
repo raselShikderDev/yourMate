@@ -32,7 +32,7 @@ export type AdminTicketDetailDto = {
   createdAt: string;
   updatedAt: string;
   messages: AdminTicketMessageDto[];
-  statusLogs: TicketStatusLogDto[];
+  statusLogs?: TicketStatusLogDto[];
 };
 
 export type AdminTicketPageDto = {

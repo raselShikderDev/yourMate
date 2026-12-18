@@ -96,6 +96,7 @@ export default function AdminTicketDetailPage() {
 
   const allowedMoves = TICKET_TRANSITIONS[ticket.status];
   const busy = mutation.status === "loading";
+  const statusLogs = ticket.statusLogs ?? [];
 
   return (
     <>
@@ -154,7 +155,7 @@ export default function AdminTicketDetailPage() {
 
       <section aria-label="Status history" className="mt-6 rounded-2xl border border-border bg-card p-5">
         <h2 className="mb-3 text-sm font-semibold">Status history</h2>
-        {ticket.statusLogs.length === 0 ? (
+        {statusLogs.length === 0 ? (
           <p className="text-sm text-muted-foreground">No status changes recorded yet.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -168,7 +169,7 @@ export default function AdminTicketDetailPage() {
                 </tr>
               </thead>
               <tbody>
-                {ticket.statusLogs.map((log) => (
+                {statusLogs.map((log) => (
                   <tr key={log.id} className="border-b border-border">
                     <td className="px-3 py-2 text-xs font-medium">
                       {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(
