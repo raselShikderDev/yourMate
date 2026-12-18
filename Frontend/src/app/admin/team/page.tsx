@@ -5,8 +5,10 @@ import { actionClass, outlineActionClass } from "@/components/shared/empty-state
 import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/shared/skeletons";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { inviteStaff, assignRole, listTeam } from "@/features/people/api";
+import { ConfirmModal, ReasonModal } from "@/components/shared/confirmation-modal";
+import { inviteStaff, assignRole, listTeam, updateUserStatus } from "@/features/people/api";
 import type { AdminUserDto, Role } from "@/features/people/types";
+import { useAppSelector } from "@/store/hooks";
 import { apiFieldErrors, groupFieldErrors, stripBodyPrefix, type GroupedFieldErrors } from "@/lib/validation/field-errors";
 
 const fieldClass =
@@ -23,12 +25,23 @@ function groupServerErrors(error: unknown): GroupedFieldErrors {
   return { byField, summary: grouped.summary };
 }
 
+function roleTone(role: Role): "accent" | "positive" | "neutral" {
+  return role === "SUPER_ADMIN" ? "accent" : role === "ADMIN" ? "positive" : "neutral";
+}
+
 export default function AdminTeamPage() {
+  const currentUser = useAppSelector((s) => s.auth.data);
   const [items, setItems] = useState<AdminUserDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Role change confirmation
+  const [pendingRole, setPendingRole] = useState<{ user: AdminUserDto; next: Role } | null>(null);
+  // Block / unblock confirmation
+  const [pendingBlock, setPendingBlock] = useState<AdminUserDto | null>(null);
+  const [blocking, setBlocking] = useState(false);
 
   // invite form
   const [email, setEmail] = useState("");
@@ -37,6 +50,13 @@ export default function AdminTeamPage() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<"STAFF" | "ADMIN">("STAFF");
   const [inviteErrors, setInviteErrors] = useState<GroupedFieldErrors>({ byField: {}, summary: [] });
+
+  const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
+  const canManageRole = isSuperAdmin; // role dropdown SUPER_ADMIN-only
+  const canBlock = (u: AdminUserDto) =>
+    isSuperAdmin
+      ? u.id !== currentUser?.id // super admin can block anyone but self
+      : currentUser?.role === "ADMIN" && u.role === "STAFF"; // admin blocks staff only
 
   async function load() {
     setLoading(true);
@@ -97,8 +117,13 @@ export default function AdminTeamPage() {
     }
   }
 
-  async function changeRole(user: AdminUserDto, next: Role) {
-    if (next === user.role) return;
+  async function confirmRoleChange() {
+    if (!pendingRole) return;
+    const { user, next } = pendingRole;
+    if (next === user.role) {
+      setPendingRole(null);
+      return;
+    }
     setBusyId(user.id);
     setError(""); setNotice("");
     try {
@@ -109,6 +134,24 @@ export default function AdminTeamPage() {
       setError("Couldn't change this role. The last Super Admin cannot be demoted.");
     } finally {
       setBusyId(null);
+      setPendingRole(null);
+    }
+  }
+
+  async function confirmBlock() {
+    if (!pendingBlock) return;
+    const user = pendingBlock;
+    setBlocking(true);
+    setError(""); setNotice("");
+    try {
+      const updated = await updateUserStatus(user.id, { suspended: !user.suspended });
+      setItems((previous) => previous.map((item) => (item.id === updated.id ? updated : item)));
+      setNotice(updated.suspended ? `Suspended ${updated.email}.` : `Reinstated ${updated.email}.`);
+    } catch {
+      setError("Couldn't update this user's status.");
+    } finally {
+      setBlocking(false);
+      setPendingBlock(null);
     }
   }
 
@@ -159,26 +202,67 @@ export default function AdminTeamPage() {
                   <p className="text-sm font-semibold">{user.firstName} {user.lastName}</p>
                   <p className="break-all text-xs text-muted-foreground">{user.email}</p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge tone={user.role === "SUPER_ADMIN" ? "accent" : user.role === "ADMIN" ? "positive" : "neutral"}>
-                    {user.role.replace("_", " ")}
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge tone={user.suspended ? "negative" : "positive"}>
+                    {user.suspended ? "Suspended" : "Active"}
                   </StatusBadge>
-                  <label className="sr-only" htmlFor={`role-${user.id}`}>Change role for {user.email}</label>
-                  <select
-                    id={`role-${user.id}`}
-                    className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm"
-                    value={user.role}
-                    disabled={busyId === user.id}
-                    onChange={(e) => void changeRole(user, e.target.value as Role)}
-                  >
-                    {ASSIGNABLE.map((option) => <option key={option} value={option}>{option.replace("_", " ")}</option>)}
-                  </select>
+                  {canManageRole ? (
+                    <>
+                      <label className="sr-only" htmlFor={`role-${user.id}`}>Change role for {user.email}</label>
+                      <select
+                        id={`role-${user.id}`}
+                        className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm"
+                        value={user.role}
+                        disabled={busyId === user.id}
+                        onChange={(e) => {
+                          const next = e.target.value as Role;
+                          if (next === user.role) return;
+                          setPendingRole({ user, next });
+                        }}
+                      >
+                        {ASSIGNABLE.map((option) => <option key={option} value={option}>{option.replace("_", " ")}</option>)}
+                      </select>
+                    </>
+                  ) : (
+                    <StatusBadge tone={roleTone(user.role)}>{user.role.replace("_", " ")}</StatusBadge>
+                  )}
+                  {canBlock(user) && (
+                    <button
+                      type="button"
+                      className={user.suspended ? actionClass : outlineActionClass}
+                      disabled={busyId === user.id}
+                      onClick={() => setPendingBlock(user)}
+                    >
+                      {user.suspended ? "Unblock" : "Block"}
+                    </button>
+                  )}
                 </div>
               </li>
             ))}
           </ul>
         </section>
       )}
+
+      <ReasonModal
+        open={pendingRole !== null}
+        onClose={() => setPendingRole(null)}
+        onConfirm={() => void confirmRoleChange()}
+        title={pendingRole ? `Change role to ${pendingRole.next.replace("_", " ")}` : ""}
+        description={pendingRole ? `Change ${pendingRole.user.email}'s role to ${pendingRole.next.replace("_", " ")}?` : ""}
+        confirmLabel="Change role"
+        loading={Boolean(pendingRole && busyId === pendingRole.user.id)}
+      />
+
+      <ConfirmModal
+        open={pendingBlock !== null}
+        onClose={() => setPendingBlock(null)}
+        onConfirm={() => void confirmBlock()}
+        title={pendingBlock ? `${pendingBlock.suspended ? "Unblock" : "Block"} ${pendingBlock.email}?` : ""}
+        description="They can still sign in but cannot perform any actions."
+        confirmLabel={pendingBlock ? (pendingBlock.suspended ? "Unblock" : "Block") : ""}
+        tone={pendingBlock && !pendingBlock.suspended ? "destructive" : "default"}
+        loading={blocking}
+      />
     </>
   );
 }

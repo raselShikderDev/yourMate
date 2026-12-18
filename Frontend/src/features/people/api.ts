@@ -36,6 +36,10 @@ export async function assignRole(id: string, role: Role): Promise<AdminUserDto> 
   return apiClient.post(`${team}/${id}/role`, { role }).then((res) => res.data);
 }
 
+export async function updateUserStatus(id: string, input: { suspended: boolean }): Promise<AdminUserDto> {
+  return apiClient.patch(`/admin/team/users/${id}/status`, input).then((res) => res.data);
+}
+
 // ---- Audit log (ADMIN gated) ----
 export async function listAuditLog(query: { page?: number; pageSize?: number; action?: string } = {}): Promise<AuditPageDto> {
   return apiClient.get(`${base}/audit-log`, { params: query }).then((res) => res.data);
