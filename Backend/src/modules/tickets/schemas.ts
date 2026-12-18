@@ -9,12 +9,14 @@ export const createTicketSchema = z.object({
 
 export const replySchema = z.object({
   body: messageText,
+  reason: z.string().trim().max(500).optional(),
 }).strict();
 
 export const ticketStatusSchema = z.enum(["open", "in_progress", "resolved", "closed"]);
 
 export const ticketTransitionSchema = z.object({
   to: ticketStatusSchema,
+  reason: z.string().trim().min(1, "A reason is required").max(500),
 }).strict();
 
 export const ticketQuerySchema = z.object({

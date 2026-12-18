@@ -133,10 +133,18 @@ describe("support tickets", () => {
     const staff = { userId: staffId, isStaff: true };
     await replyToTicket(ticket.id, staff, { body: "Working." });
 
-    const resolved = await transitionTicket(ticket.id, { to: "resolved" });
+    const resolved = await transitionTicket(
+      ticket.id,
+      { to: "resolved", reason: "Fixed the issue" },
+      { userId: staffId, ip: null },
+    );
     expect(resolved.status).toBe("resolved");
 
-    const closed = await transitionTicket(ticket.id, { to: "closed" });
+    const closed = await transitionTicket(
+      ticket.id,
+      { to: "closed", reason: "Closing the ticket" },
+      { userId: staffId, ip: null },
+    );
     expect(closed.status).toBe("closed");
 
     await expect(
@@ -149,5 +157,52 @@ describe("support tickets", () => {
     const all = await listAllTickets({ page: 1, pageSize: 50 });
     expect(all.total).toBeGreaterThanOrEqual(1);
     expect(all.items.length).toBeGreaterThanOrEqual(1);
+  }, 20_000);
+
+  it("records a status log with actor and reason when staff resolve a ticket", async () => {
+    const { createTicket, replyToTicket, transitionTicket } = await import("../../src/modules/tickets/service.js");
+    const ticket = await createTicket(customerId, { subject: "Logged", body: "Please." });
+    const staff = { userId: staffId, isStaff: true };
+    await replyToTicket(ticket.id, staff, { body: "Working." });
+
+    const resolved = await transitionTicket(
+      ticket.id,
+      { to: "resolved", reason: "Fixed the issue" },
+      { userId: staffId, ip: "10.0.0.1" },
+    );
+
+    expect(resolved.status).toBe("resolved");
+    const log = resolved.statusLogs.find(
+      (entry) => entry.toStatus === "resolved",
+    );
+    expect(log).toBeDefined();
+    expect(log?.fromStatus).toBe("in_progress");
+    expect(log?.reason).toBe("Fixed the issue");
+    expect(log?.actor?.id).toBe(staffId);
+    expect(log?.createdAt).toEqual(expect.any(String));
+
+    // The resolve also writes an audit log row.
+    const audit = await database().auditLog.findFirst({
+      where: { action: "ticket.status_transition", entityId: ticket.id },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(audit).toMatchObject({
+      userId: staffId,
+      entityType: "support_ticket",
+      ipAddress: "10.0.0.1",
+    });
+    expect(audit?.metadata).toMatchObject({
+      from: "in_progress",
+      to: "resolved",
+      reason: "Fixed the issue",
+    });
+  }, 20_000);
+
+  it("rejects a transition without a reason", async () => {
+    const { ticketTransitionSchema } = await import("../../src/modules/tickets/schemas.js");
+    const parsed = ticketTransitionSchema.safeParse({ to: "resolved" });
+    expect(parsed.success).toBe(false);
+    expect(ticketTransitionSchema.safeParse({ to: "resolved", reason: "  " }).success).toBe(false);
+    expect(ticketTransitionSchema.safeParse({ to: "resolved", reason: "Fixed" }).success).toBe(true);
   }, 20_000);
 });
