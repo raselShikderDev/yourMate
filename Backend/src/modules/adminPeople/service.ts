@@ -256,6 +256,10 @@ export async function assignRole(
   const target = await prisma.user.findUnique({ where: { id: targetId } });
   if (!target) throw new NotFoundError("User not found");
 
+  if (actor.userId === targetId) {
+    throw new ForbiddenError("You cannot change your own role");
+  }
+
   if (target.role === input.role) {
     throw new ValidationError([
       { field: "role", message: `User already has the ${input.role} role` },

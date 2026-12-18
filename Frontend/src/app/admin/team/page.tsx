@@ -37,6 +37,8 @@ export default function AdminTeamPage() {
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const isSelf = (u: AdminUserDto) => u.id === currentUser?.id;
+
   // Role change confirmation
   const [pendingRole, setPendingRole] = useState<{ user: AdminUserDto; next: Role } | null>(null);
   // Block / unblock confirmation
@@ -219,7 +221,8 @@ export default function AdminTeamPage() {
                         id={`role-${user.id}`}
                         className="min-h-11 rounded-xl border border-border bg-background px-3 text-sm"
                         value={user.role}
-                        disabled={busyId === user.id}
+                        disabled={busyId === user.id || isSelf(user)}
+                        title={isSelf(user) ? "You cannot change your own role" : undefined}
                         onChange={(e) => {
                           const next = e.target.value as Role;
                           if (next === user.role) return;
