@@ -7,6 +7,15 @@ export type AdminTicketMessageDto = {
   createdAt: string;
 };
 
+export type TicketStatusLogDto = {
+  id: string;
+  fromStatus: AdminTicketStatus | null;
+  toStatus: AdminTicketStatus;
+  reason: string | null;
+  createdAt: string;
+  actor: { id: string; firstName: string; lastName: string; email: string } | null;
+};
+
 export type AdminTicketListItemDto = {
   id: string;
   subject: string;
@@ -23,6 +32,7 @@ export type AdminTicketDetailDto = {
   createdAt: string;
   updatedAt: string;
   messages: AdminTicketMessageDto[];
+  statusLogs: TicketStatusLogDto[];
 };
 
 export type AdminTicketPageDto = {

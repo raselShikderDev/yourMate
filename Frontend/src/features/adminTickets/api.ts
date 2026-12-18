@@ -27,7 +27,9 @@ export async function replyToTicket(
 
 export async function transitionTicket(
   id: string,
-  to: AdminTicketStatus,
+  input: { to: AdminTicketStatus; reason: string },
 ): Promise<AdminTicketDetailDto> {
-  return apiClient.post(`${base}/${id}/transition`, { to }).then((res) => res.data);
+  return apiClient
+    .post(`${base}/${id}/transition`, { to: input.to, reason: input.reason })
+    .then((res) => res.data);
 }
