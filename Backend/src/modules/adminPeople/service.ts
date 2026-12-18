@@ -280,6 +280,18 @@ export async function assignRole(
       data: { role: input.role },
     });
 
+    if (demotingSuperAdmin) {
+      // Deliberate exception to "suspension does NOT revoke sessions": a
+      // suspension is a temporary read-only state, but a demotion must not
+      // leave SUPER_ADMIN access live. Refresh re-issues an access token from
+      // the current DB role, so every active session has to be revoked or the
+      // demoted user keeps elevated access until their refresh token expires.
+      await tx.refreshSession.updateMany({
+        where: { userId: targetId, isRevoked: false },
+        data: { isRevoked: true },
+      });
+    }
+
     await tx.auditLog.create({
       data: {
         userId: actor.userId,

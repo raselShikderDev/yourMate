@@ -7,7 +7,7 @@ import { EmptyState, outlineActionClass } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/shared/skeletons";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { listCustomers, updateCustomer } from "@/features/people/api";
+import { listCustomers, updateUserStatus } from "@/features/people/api";
 import type { AdminUserDto } from "@/features/people/types";
 
 function readableDate(iso: string): string {
@@ -48,7 +48,7 @@ export default function AdminCustomersPage() {
     setBusyId(user.id);
     setError("");
     try {
-      const updated = await updateCustomer(user.id, { suspended: next });
+      const updated = await updateUserStatus(user.id, { suspended: next });
       setItems((previous) => previous.map((item) => (item.id === updated.id ? updated : item)));
     } catch {
       setError("Couldn't update this customer.");

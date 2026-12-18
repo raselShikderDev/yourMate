@@ -9,12 +9,6 @@ export async function listCustomers(query: { page?: number; pageSize?: number; q
   return apiClient.get(`${base}/customers`, { params: query }).then((res) => res.data);
 }
 
-export type UpdateCustomerInput = Partial<{ firstName: string; lastName: string; suspended: boolean }>;
-
-export async function updateCustomer(id: string, input: UpdateCustomerInput): Promise<AdminUserDto> {
-  return apiClient.patch(`${base}/customers/${id}`, input).then((res) => res.data);
-}
-
 // ---- Team / staff management (SUPER_ADMIN gated) ----
 export async function listTeam(query: { page?: number; pageSize?: number } = {}): Promise<AdminUserPageDto> {
   return apiClient.get(team, { params: query }).then((res) => res.data);

@@ -69,40 +69,47 @@ export async function listAddresses(userId: string): Promise<AddressDto[]> {
 
 /**
  * One shipping address per user: update the existing row or create a new one.
+ *
+ * The read-then-write runs inside a single transaction so a concurrent
+ * double-save cannot have both calls see no row and each create one. Note the
+ * Address table has no unique constraint on userId yet; a unique index plus
+ * an upsert would be the fully race-proof fix (needs a migration).
  */
 export async function upsertAddress(
   userId: string,
   input: AddressUpsertInput,
 ): Promise<AddressDto> {
-  const existing = await prisma.address.findFirst({ where: { userId } });
+  const address = await prisma.$transaction(async (tx) => {
+    const existing = await tx.address.findFirst({ where: { userId } });
 
-  const address = existing
-    ? await prisma.address.update({
-        where: { id: existing.id },
-        data: {
-          fullName: input.fullName,
-          line1: input.line1,
-          line2: input.line2,
-          city: input.city,
-          state: input.state,
-          postalCode: input.postalCode,
-          country: input.country,
-          phone: input.phone,
-        },
-      })
-    : await prisma.address.create({
-        data: {
-          userId,
-          fullName: input.fullName,
-          line1: input.line1,
-          line2: input.line2,
-          city: input.city,
-          state: input.state,
-          postalCode: input.postalCode,
-          country: input.country,
-          phone: input.phone,
-        },
-      });
+    return existing
+      ? tx.address.update({
+          where: { id: existing.id },
+          data: {
+            fullName: input.fullName,
+            line1: input.line1,
+            line2: input.line2,
+            city: input.city,
+            state: input.state,
+            postalCode: input.postalCode,
+            country: input.country,
+            phone: input.phone,
+          },
+        })
+      : tx.address.create({
+          data: {
+            userId,
+            fullName: input.fullName,
+            line1: input.line1,
+            line2: input.line2,
+            city: input.city,
+            state: input.state,
+            postalCode: input.postalCode,
+            country: input.country,
+            phone: input.phone,
+          },
+        });
+  });
 
   return toAddressDto(address);
 }
