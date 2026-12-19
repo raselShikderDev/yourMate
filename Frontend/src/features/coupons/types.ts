@@ -1,3 +1,10 @@
+export type CouponScope = "available" | "deleted";
+
+export type CouponCreatorDto = {
+  name: string;
+  email: string;
+};
+
 export type CouponDto = {
   id: string;
   code: string;
@@ -10,6 +17,17 @@ export type CouponDto = {
   active: boolean;
   createdAt: string;
   updatedAt: string;
+  deletedAt: string | null;
+  createdBy: CouponCreatorDto | null;
+};
+
+export type CouponActivityDto = {
+  id: string;
+  action: string;
+  userEmail: string | null;
+  userName: string | null;
+  metadata: unknown;
+  createdAt: string;
 };
 
 /** Payload to create a coupon. Exactly one of percentOffBps / amountOffCents. */

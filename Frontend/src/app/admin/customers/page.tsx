@@ -2,11 +2,12 @@
 
 import { Search } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { ConfirmModal } from "@/components/shared/confirmation-modal";
 import { EmptyState, outlineActionClass } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/shared/skeletons";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { listCustomers, updateCustomer } from "@/features/people/api";
+import { listCustomers, updateUserStatus } from "@/features/people/api";
 import type { AdminUserDto } from "@/features/people/types";
 
 function readableDate(iso: string): string {
@@ -21,6 +22,7 @@ export default function AdminCustomersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingUser, setPendingUser] = useState<AdminUserDto | null>(null);
   const pageSize = 20;
 
   async function load() {
@@ -30,8 +32,12 @@ export default function AdminCustomersPage() {
       const data = await listCustomers({ page, pageSize, ...(search.trim() ? { q: search.trim() } : {}) });
       setItems(data.items);
       setTotal(data.total);
-    } catch {
-      setError("Couldn't load customers.");
+    } catch (cause) {
+      const detail =
+        typeof cause === "object" && cause !== null && "detail" in cause && typeof (cause as { detail: unknown }).detail === "string"
+          ? (cause as { detail: string }).detail
+          : "Couldn't load customers.";
+      setError(detail);
     } finally {
       setLoading(false);
     }
@@ -39,20 +45,29 @@ export default function AdminCustomersPage() {
 
   useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [page]);
 
-  async function toggleSuspend(user: AdminUserDto) {
+  async function doToggleSuspend() {
+    if (!pendingUser) return;
+    const user = pendingUser;
     const next = !user.suspended;
-    const verb = next ? "deactivate" : "reinstate";
-    if (!window.confirm(`${verb.charAt(0).toUpperCase() + verb.slice(1)} ${user.email}?`)) return;
     setBusyId(user.id);
     setError("");
     try {
-      const updated = await updateCustomer(user.id, { suspended: next });
+      const updated = await updateUserStatus(user.id, { suspended: next });
       setItems((previous) => previous.map((item) => (item.id === updated.id ? updated : item)));
-    } catch {
-      setError("Couldn't update this customer.");
+    } catch (cause) {
+      const detail =
+        typeof cause === "object" && cause !== null && "detail" in cause && typeof (cause as { detail: unknown }).detail === "string"
+          ? (cause as { detail: string }).detail
+          : "Couldn't update this customer.";
+      setError(detail);
     } finally {
       setBusyId(null);
+      setPendingUser(null);
     }
+  }
+
+  async function toggleSuspend(user: AdminUserDto) {
+    setPendingUser(user);
   }
 
   function applySearch(event: FormEvent<HTMLFormElement>) {
@@ -133,6 +148,19 @@ export default function AdminCustomersPage() {
             <span className="text-sm text-muted-foreground">Page {page} of {pageCount}</span>
             <button type="button" className={outlineActionClass} disabled={page >= pageCount || loading} onClick={() => setPage(page + 1)}>Next</button>
           </nav>
+
+          <ConfirmModal
+            open={!!pendingUser}
+            tone="destructive"
+            title={pendingUser ? `${pendingUser.suspended ? "Unblock" : "Block"} ${pendingUser.email}?` : ""}
+            description={pendingUser ? (pendingUser.suspended
+              ? "This customer can act again."
+              : "This customer can still sign in but cannot perform any actions.") : ""}
+            confirmLabel={pendingUser ? (pendingUser.suspended ? "Unblock" : "Block") : ""}
+            loading={!!busyId && busyId === pendingUser?.id}
+            onClose={() => setPendingUser(null)}
+            onConfirm={doToggleSuspend}
+          />
         </>
       )}
     </>

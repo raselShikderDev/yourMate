@@ -375,8 +375,10 @@ describe.sequential("demo login", () => {
   });
 
   it("rejects an unsupported role at the schema boundary", async () => {
+    // ADMIN and SUPER_ADMIN are valid demo roles since 14acfbc; use a role the
+    // schema genuinely does not accept.
     await api.post(`${auth}/demo`)
-      .send({ role: "ADMIN" })
+      .send({ role: "OWNER" })
       .expect("Content-Type", /application\/problem\+json/)
       .expect(422);
   });
@@ -394,5 +396,230 @@ describe.sequential("demo login", () => {
     // The row is healed back so future demo logins are consistent.
     const healed = await db!.user.findUniqueOrThrow({ where: { id: staff.id } });
     expect(healed.role).toBe("STAFF");
+  });
+});
+
+describe.sequential("suspended users are read-only", () => {
+  it("lets a suspended user sign in but blocks their writes", async () => {
+    await clearLoginCounters();
+
+    // A staff account that will be suspended, plus a customer who owns a ticket.
+    const staffEmail = `suspend-staff-${randomUUID()}@yourMate.test`;
+    const staffPassword = randomBytes(24).toString("base64url");
+    emails.push(staffEmail.toLowerCase());
+    const staff = await db!.user.create({
+      data: {
+        email: staffEmail.toLowerCase(),
+        passwordHash: await hashPassword(staffPassword, { algorithm: "argon2id" }),
+        firstName: "Suspend",
+        lastName: "Staff",
+        role: "STAFF",
+        suspended: true,
+      },
+    });
+
+    const customerEmail = `suspend-cust-${randomUUID()}@yourMate.test`;
+    emails.push(customerEmail.toLowerCase());
+    const customer = await db!.user.create({
+      data: {
+        email: customerEmail.toLowerCase(),
+        passwordHash: await hashPassword(randomBytes(24).toString("base64url"), {
+          algorithm: "argon2id",
+        }),
+        firstName: "Suspend",
+        lastName: "Customer",
+        role: "CUSTOMER",
+      },
+    });
+
+    const ticket = await db!.supportTicket.create({
+      data: {
+        userId: customer.id,
+        subject: "Write-guard check",
+        status: "OPEN",
+        messages: {
+          create: {
+            authorId: customer.id,
+            authorRole: "CUSTOMER",
+            body: "Is anyone there?",
+          },
+        },
+      },
+    });
+
+    // Suspended staff still signs in and receives a session (decision 1).
+    const login = await api.post(`${auth}/login`)
+      .send({ email: staffEmail, password: staffPassword, portal: "staff" })
+      .expect(200);
+    const session = sessionCookies(login.headers["set-cookie"]);
+    // A JWT is three base64url segments joined by dots: header.payload.signature.
+    expect(session.access).toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
+
+    // Reads are allowed.
+    await api.get("/api/v1/admin/staff/tickets")
+      .set("Cookie", `access_token=${session.access}`)
+      .expect(200);
+
+    // A write is rejected by the write-guard with 403.
+    await api.post(`/api/v1/admin/staff/tickets/${ticket.id}/reply`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send({ body: "Should be blocked" })
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(403);
+
+    // A suspended STAFF cannot transition a ticket (write-guard on /admin/staff).
+    await api.post(`/api/v1/admin/staff/tickets/${ticket.id}/transition`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send({ to: "in_progress", reason: "Blocked transition" })
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(403);
+
+    // The session is NOT revoked on suspension (decision 1): the refresh token
+    // still works even after the account was suspended.
+    await refreshWith(session).expect(200);
+  }, 25_000);
+});
+
+describe.sequential("customer account profile and address", () => {
+  const account = "/api/v1/account";
+
+  const addressBody = (overrides: Record<string, unknown> = {}) => ({
+    fullName: "River Chen",
+    line1: "1 Market Street",
+    city: "San Francisco",
+    state: "CA",
+    postalCode: "94105",
+    country: "US",
+    ...overrides,
+  });
+
+  it("updates the profile and persists the new names", async () => {
+    const input = credentials();
+    const register = await api.post(`${auth}/register`).send(input).expect(201);
+    const session = sessionCookies(register.headers["set-cookie"]);
+
+    const patched = await api.patch(`${account}/profile`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send({ firstName: "Avery", lastName: "Stone" })
+      .expect(200);
+    expect(patched.body.user).toEqual({
+      id: expect.any(String),
+      email: input.email.toLowerCase(),
+      firstName: "Avery",
+      lastName: "Stone",
+      role: "CUSTOMER",
+      mfaEnabled: false,
+    });
+
+    const stored = await db!.user.findUniqueOrThrow({
+      where: { email: input.email.toLowerCase() },
+    });
+    expect(stored.firstName).toBe("Avery");
+    expect(stored.lastName).toBe("Stone");
+  });
+
+  it("rejects an email change and an empty body at the schema boundary", async () => {
+    const input = credentials();
+    const register = await api.post(`${auth}/register`).send(input).expect(201);
+    const session = sessionCookies(register.headers["set-cookie"]);
+
+    // Email is not a field in updateProfileSchema: strict mode rejects it.
+    await api.patch(`${account}/profile`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send({ email: "moved@yourMate.test" })
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(422);
+
+    // At least one of firstName/lastName is required.
+    await api.patch(`${account}/profile`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send({})
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(422);
+
+    const stored = await db!.user.findUniqueOrThrow({
+      where: { email: input.email.toLowerCase() },
+    });
+    expect(stored.email).toBe(input.email.toLowerCase());
+  });
+
+  it("creates then updates the same shipping address row", async () => {
+    const input = credentials();
+    const register = await api.post(`${auth}/register`).send(input).expect(201);
+    const session = sessionCookies(register.headers["set-cookie"]);
+
+    const created = await api.put(`${account}/address`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send(addressBody())
+      .expect(200);
+    expect(created.body.address).toEqual({
+      id: expect.any(String),
+      ...addressBody(),
+      line2: null,
+      phone: null,
+    });
+
+    const listed = await api.get(`${account}/address`)
+      .set("Cookie", `access_token=${session.access}`)
+      .expect(200);
+    expect(listed.body.items).toHaveLength(1);
+
+    const updated = await api.put(`${account}/address`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send(addressBody({ line2: "Apt 2B", phone: "5550100", state: "NV" }))
+      .expect(200);
+    expect(updated.body.address.id).toBe(created.body.address.id);
+    expect(updated.body.address).toEqual({
+      id: created.body.address.id,
+      ...addressBody({ line2: "Apt 2B", phone: "5550100", state: "NV" }),
+    });
+
+    const count = await db!.address.count({
+      where: { userId: (await db!.user.findUniqueOrThrow({
+        where: { email: input.email.toLowerCase() },
+      })).id },
+    });
+    expect(count).toBe(1);
+  });
+
+  it("rejects a STAFF token on the customer-only account routes", async () => {
+    const staffEmail = `account-staff-${randomUUID()}@yourMate.test`;
+    const staffPassword = randomBytes(24).toString("base64url");
+    emails.push(staffEmail.toLowerCase());
+    await db!.user.create({
+      data: {
+        email: staffEmail.toLowerCase(),
+        passwordHash: await hashPassword(staffPassword, { algorithm: "argon2id" }),
+        firstName: "Staff",
+        lastName: "Account",
+        role: "STAFF",
+      },
+    });
+
+    const login = await api.post(`${auth}/login`)
+      .send({ email: staffEmail, password: staffPassword, portal: "staff" })
+      .expect(200);
+    const session = sessionCookies(login.headers["set-cookie"]);
+
+    await api.patch(`${account}/profile`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send({ firstName: "Nope" })
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(403);
+
+    await api.put(`${account}/address`)
+      .set("Cookie", session.header)
+      .set("X-CSRF-Token", session.csrf)
+      .send(addressBody())
+      .expect("Content-Type", /application\/problem\+json/)
+      .expect(403);
   });
 });

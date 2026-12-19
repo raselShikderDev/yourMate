@@ -677,7 +677,9 @@ export type ProductActivityDto = {
 
 /**
  * The audit trail for a product, newest first. Includes the product's own rows
- * (entityType "product") and every variant row (entityType "product_variant").
+ * (entityType "product"), every variant row (entityType "product_variant"), and
+ * every inventory adjustment row (entityType "inventory_level", keyed by
+ * "<variantId>:<warehouseId>").
  *
  * Note: variant-create rows are keyed by productId, while variant-update rows
  * are keyed by the variant's own id, so the entityId set is the product id plus
@@ -701,6 +703,10 @@ export async function listProductActivity(
       OR: [
         { entityType: "product", entityId: productId },
         { entityType: "product_variant", entityId: { in: entityIds } },
+        ...variants.map((variant) => ({
+          entityType: "inventory_level",
+          entityId: { startsWith: `${variant.id}:` },
+        })),
       ],
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],

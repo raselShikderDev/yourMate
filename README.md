@@ -117,11 +117,20 @@ Four tiers, each inheriting everything below it:
 |---|---|---|
 | **CUSTOMER** | Storefront + own account | Browse, buy, own orders, own tickets, reviews, MFA |
 | **STAFF** | + Orders, Tickets | View/transition all orders, refunds, all tickets |
-| **ADMIN** | + Products, Categories, Coupons, Customers, Reports, Settings, Audit log | Catalog CRUD, inventory, coupons, customer management, analytics, settings, audit log |
-| **SUPER_ADMIN** | + Team | Invite staff/admins, assign roles; cannot demote the last active SUPER_ADMIN |
+| **ADMIN** | + Products, Categories, Coupons, Customers, Reports, Settings, Audit log, Team | Catalog CRUD, inventory, coupons, customer management, analytics, settings, audit log, block/unblock **staff** |
+| **SUPER_ADMIN** | Team (full) | Invite staff/admins, assign roles, block/unblock **admins**; cannot demote the last active SUPER_ADMIN |
 
-Role escalation is Super-Admin-only. The backend enforces the role on every
-request; hiding a link in the frontend is UX only — the server re-checks.
+Role escalation and role assignment are Super-Admin-only. An Admin can reach
+the Team page to block/unblock staff, but the role dropdown and the invite form
+are Super-Admin-only. **No one can change their own role** — `assignRole`
+returns `403` for a self-targeted request, and the dropdown is disabled on your
+own row. The backend enforces the role on every request; hiding a control in
+the frontend is UX only — the server re-checks.
+
+**Blocking (suspension).** A blocked user can still sign in and read data, but
+every write (`POST`/`PATCH`/`PUT`/`DELETE`) returns `403`. Reads are allowed.
+Suspension does **not** revoke existing sessions; a *demotion* from
+SUPER_ADMIN does.
 
 ### Role enum (Prisma `schema.prisma:12`)
 
@@ -175,6 +184,9 @@ All paths below are relative to `/api/v1`. Responses use
 
 | Method | Path | Body | Success | Notes |
 |---|---|---|---|---|
+| `PATCH` | `/account/profile` | `{ firstName?, lastName? }` | `200 { user }` | Email is **not** changeable; `.strict()` rejects an `email` key |
+| `GET` | `/account/address` | — | `200 { items: AddressDto[] }` | The customer's saved shipping addresses |
+| `PUT` | `/account/address` | checkout address shape | `200 { address }` | One shipping address per user; upserts the existing row |
 | `GET` | `/account/orders` | `page?` (default 1), `pageSize?` (default 20, max 50) | `200` paginated order summaries, scoped to signed-in customer | |
 | `GET` | `/account/orders/:orderNumber` | — | `200` order detail | `line2`, `phone`, and item `variantId` can be `null` |
 | `POST` | `/account/orders/:orderNumber/cancel` | No body; CSRF required | `200` updated order detail | Only `pending` and `confirmed` orders can be cancelled |
@@ -198,16 +210,17 @@ All paths below are relative to `/api/v1`. Responses use
 | `GET` | `/admin/staff/tickets` | `q?`, `page?` | `200` paginated ticket list | |
 | `GET` | `/admin/staff/tickets/:id` | — | `200` ticket detail | |
 | `POST` | `/admin/staff/tickets/:id/reply` | — | `200` reply added | |
-| `POST` | `/admin/staff/tickets/:id/transition` | — | `200` ticket moved through lifecycle | |
+| `POST` | `/admin/staff/tickets/:id/transition` | `{ to, reason }` | `200` ticket moved through lifecycle | `reason` is required (non-blank). Records a `TicketStatusLog` (actor, from→to, reason) plus an audit entry. |
 
 ### Coupons (requireAdmin)
 
 | Method | Path | Body | Success | Notes |
 |---|---|---|---|---|
-| `GET` | `/admin/coupons` | — | `200 { items: Coupon[] }` | |
-| `POST` | `/admin/coupons` | `{ code, percentOffBps, flatAmountCents, minSubtotalCents, maxRedemptions, expiry }` | `201` created coupon | |
-| `PATCH` | `/admin/coupons/:id` | — | `200` updated coupon | |
-| `DELETE` | `/admin/coupons/:id` | — | `200` deleted coupon | |
+| `GET` | `/admin/coupons?scope=available\|deleted` | — | `200 { items: Coupon[] }` | Defaults to `available` (active + deactivated). Purges rows deleted more than 6 months ago. |
+| `GET` | `/admin/coupons/:id/activity` | — | `200` audit entries | Who created/changed/deleted it, and when |
+| `POST` | `/admin/coupons` | `{ code, percentOffBps, amountOffCents, minSubtotalCents, maxRedemptions, expiresAt, active }` | `201` created coupon | Records `createdById` and a `coupon.create` audit entry |
+| `PATCH` | `/admin/coupons/:id` | any create field | `200` updated coupon | `409` if the coupon is soft-deleted |
+| `DELETE` | `/admin/coupons/:id` | — | `200` soft-deleted coupon | Sets `deletedAt`; never erases. `409` if already deleted |
 
 ### Admin catalog (requireAdmin)
 
@@ -236,9 +249,9 @@ All paths below are relative to `/api/v1`. Responses use
 |---|---|---|---|---|
 | `GET` | `/admin/customers` | `q?`, `page?` | `200 { items, total, page, pageSize }` | ADMIN+ |
 | `GET` | `/admin/customers/:id` | — | `200` customer detail | ADMIN+ |
-| `PATCH` | `/admin/customers/:id` | — | `200` updated customer profile | ADMIN+ |
-| `GET` | `/admin/team/users` | — | `200 { items, total, page, pageSize }` | SUPER_ADMIN only |
-| `POST` | `/admin/team/users/invite` | — | `201` invited user | SUPER_ADMIN only |
+| `PATCH` | `/admin/team/users/:id/status` | `{ suspended?, firstName?, lastName? }` | `200` updated user | ADMIN+ for customers/staff; SUPER_ADMIN for admins. Replaces the former `/admin/customers/:id` PATCH. |
+| `GET` | `/admin/team/users` | `page?`, `pageSize?` | `200 { items, total, page, pageSize }` | ADMIN+ (list); role changes remain SUPER_ADMIN only |
+| `POST` | `/admin/team/users/invite` | `{ email, firstName, lastName, password, role }` | `201` invited user | SUPER_ADMIN only |
 | `POST` | `/admin/team/users/:id/role` | `{ role: Role }` | `200` role assigned | SUPER_ADMIN only |
 
 ### Admin reporting/settings (requireAdmin)
@@ -290,19 +303,23 @@ All paths below are relative to `/api/v1`. Responses use
   carrier quotes. No labels or tracking are generated.
 - **No background workers.** Email is best-effort and inline; if it fails the
   order still succeeds.
-- **Storefront cart does not persist** across reloads.
-- **MFA enforced server-side only.** Backend routes enforce `mfa_required` for
-  accounts that have enrolled, but there is **no frontend UI** to enroll or
-  complete MFA from the storefront.
-- **Coupons and tickets have backend admin routes** (`/admin/coupons`, `/admin/tickets`)
-  but **no admin frontend pages** yet; the admin panel currently covers only the
-  order desk.
-- **Tax calculations** are not implemented.
-- **Returns and refunds** are not implemented.
-- **Product reviews** are not implemented.
-- **Multi-tenancy** is not built.
-- **Real email service** is not configured. When `SMTP_HOST` and `MAIL_FROM` are
-  unset, order confirmations and status changes are logged to console.
+- **MFA enrollment has no dedicated storefront page.** The account page offers
+  TOTP setup, activation and turn-off, but there is no self-service enrollment
+  flow outside a signed-in session.
+- **Tax calculation** is a single configurable US rate (`US_TAX_RATE_BPS`,
+  default 7.25%). International orders are not taxed. This is not a tax engine.
+- **Multi-tenancy** is not built — this is a single-retailer deployment.
+- **Real email service** requires configuration. Without `SMTP_HOST` and
+  `MAIL_FROM`, order confirmations and status changes are logged to the console.
+- **Integration test suites require local services.** They refuse any
+  non-loopback host or database not named `yourMate_test` (Redis must be DB 15),
+  so they cannot touch Neon. `README.md`'s test section and `CLAUDE.md` give the
+  exact Docker commands. Last verified run: 7 files, 55 tests, all passing.
+- **Coupons are soft-deleted, not erased.** A deleted coupon is read-only and is
+  purged automatically after six months; the purge runs when the coupon list is
+  loaded, since this build has no scheduler.
+- **Coupons created before the activity feature** show "(creator not recorded)" —
+  `createdById` is null for them.
 - **Storefront product images** lazy-load; grid renders without images initially;
   skeletons are shown while loading.
 - **Cart/session state** does not persist across reloads (storefront only).

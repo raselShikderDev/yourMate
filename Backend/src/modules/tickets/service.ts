@@ -40,6 +40,17 @@ const detailSelect = {
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { id: true, authorRole: true, body: true, createdAt: true },
   },
+  statusLogs: {
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: {
+      id: true,
+      fromStatus: true,
+      toStatus: true,
+      reason: true,
+      createdAt: true,
+      actor: { select: { id: true, firstName: true, lastName: true, email: true } },
+    },
+  },
 } satisfies Prisma.SupportTicketSelect;
 
 function toListDto(row: TicketListRow) {
@@ -74,10 +85,62 @@ function toDetailDto(row: TicketDetailRow) {
       body: message.body,
       createdAt: message.createdAt.toISOString(),
     })),
+    statusLogs: row.statusLogs.map((log) => ({
+      id: log.id,
+      fromStatus: log.fromStatus ? publicStatus(log.fromStatus) : null,
+      toStatus: publicStatus(log.toStatus),
+      reason: log.reason,
+      createdAt: log.createdAt.toISOString(),
+      actor: log.actor
+        ? {
+            id: log.actor.id,
+            firstName: log.actor.firstName,
+            lastName: log.actor.lastName,
+            email: log.actor.email,
+          }
+        : null,
+    })),
   };
 }
 
 export type TicketDetailDto = ReturnType<typeof toDetailDto>;
+
+/** Record a ticket status log and matching audit log within a transaction. */
+async function recordTicketStatusLog(
+  tx: Prisma.TransactionClient,
+  input: {
+    ticketId: string;
+    fromStatus: TicketStatus | null;
+    toStatus: TicketStatus;
+    actorUserId: string | null;
+    reason: string | null;
+    ip: string | null;
+  },
+): Promise<void> {
+  await tx.ticketStatusLog.create({
+    data: {
+      ticketId: input.ticketId,
+      fromStatus: input.fromStatus,
+      toStatus: input.toStatus,
+      actorUserId: input.actorUserId,
+      reason: input.reason,
+    },
+  });
+  await tx.auditLog.create({
+    data: {
+      userId: input.actorUserId,
+      action: "ticket.status_transition",
+      entityType: "support_ticket",
+      entityId: input.ticketId,
+      ipAddress: input.ip,
+      metadata: {
+        from: input.fromStatus ? input.fromStatus.toLowerCase() : null,
+        to: input.toStatus.toLowerCase(),
+        reason: input.reason,
+      },
+    },
+  });
+}
 
 /** Customer: open a new support ticket with an initial message. */
 export async function createTicket(
@@ -91,6 +154,14 @@ export async function createTicket(
       status: TicketStatus.OPEN,
       messages: {
         create: { authorId: userId, authorRole: TicketAuthorRole.CUSTOMER, body: input.body },
+      },
+      statusLogs: {
+        create: {
+          fromStatus: null,
+          toStatus: TicketStatus.OPEN,
+          actorUserId: userId,
+          reason: "Ticket opened",
+        },
       },
     },
     select: detailSelect,
@@ -172,21 +243,32 @@ export async function replyToTicket(
     throw new ConflictError("A closed ticket cannot receive new replies");
   }
 
-  await prisma.ticketMessage.create({
-    data: {
-      ticketId,
-      authorId: viewer.userId,
-      authorRole: viewer.isStaff ? TicketAuthorRole.STAFF : TicketAuthorRole.CUSTOMER,
-      body: input.body,
-    },
-  });
-  // A staff reply moves an open ticket into in-progress.
-  if (viewer.isStaff && ticket.status === TicketStatus.OPEN) {
-    await prisma.supportTicket.update({
-      where: { id: ticketId },
-      data: { status: TicketStatus.IN_PROGRESS },
+  const movesToInProgress = viewer.isStaff && ticket.status === TicketStatus.OPEN;
+  await prisma.$transaction(async (tx) => {
+    await tx.ticketMessage.create({
+      data: {
+        ticketId,
+        authorId: viewer.userId,
+        authorRole: viewer.isStaff ? TicketAuthorRole.STAFF : TicketAuthorRole.CUSTOMER,
+        body: input.body,
+      },
     });
-  }
+    // A staff reply moves an open ticket into in-progress.
+    if (movesToInProgress) {
+      await tx.supportTicket.update({
+        where: { id: ticketId },
+        data: { status: TicketStatus.IN_PROGRESS },
+      });
+      await recordTicketStatusLog(tx, {
+        ticketId,
+        fromStatus: TicketStatus.OPEN,
+        toStatus: TicketStatus.IN_PROGRESS,
+        actorUserId: viewer.userId,
+        reason: input.reason ?? "Reply received",
+        ip: null,
+      });
+    }
+  });
 
   return getTicket(ticketId, viewer);
 }
@@ -195,6 +277,7 @@ export async function replyToTicket(
 export async function transitionTicket(
   ticketId: string,
   input: TicketTransitionInput,
+  actor: { userId: string | null; ip: string | null },
 ): Promise<TicketDetailDto> {
   const ticket = await prisma.supportTicket.findUnique({
     where: { id: ticketId },
@@ -211,6 +294,16 @@ export async function transitionTicket(
     throw new ConflictError("A closed ticket cannot change status");
   }
 
-  await prisma.supportTicket.update({ where: { id: ticketId }, data: { status: to } });
+  await prisma.$transaction(async (tx) => {
+    await tx.supportTicket.update({ where: { id: ticketId }, data: { status: to } });
+    await recordTicketStatusLog(tx, {
+      ticketId,
+      fromStatus: ticket.status,
+      toStatus: to,
+      actorUserId: actor.userId,
+      reason: input.reason,
+      ip: actor.ip,
+    });
+  });
   return getTicket(ticketId, { userId: "", isStaff: true });
 }

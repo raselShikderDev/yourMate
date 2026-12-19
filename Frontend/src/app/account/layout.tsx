@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, LogOut, Package, UserRound } from "lucide-react";
+import { ArrowLeft, LogOut, MessageSquareText, Package, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -79,6 +79,9 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
             </Link>
             <Link href="/account/orders" className={navClass} aria-current={pathname.startsWith("/account/orders") ? "page" : undefined}>
               <Package size={16} aria-hidden="true" /> Orders
+            </Link>
+            <Link href="/account/tickets" className={navClass} aria-current={pathname.startsWith("/account/tickets") ? "page" : undefined}>
+              <MessageSquareText size={16} aria-hidden="true" /> Support
             </Link>
             <button type="button" onClick={() => void logout()} className={navClass}>
               <LogOut size={16} aria-hidden="true" /> Sign out

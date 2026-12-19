@@ -57,3 +57,7 @@ coverage/
 # Prisma migrations are source files and must be committed.
 .vercel
 .env*
+
+# Agent scratch space (SDD ledgers, review diffs, verification screenshots,
+# temporary worktrees). Never committed.
+.superpowers/

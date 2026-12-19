@@ -109,8 +109,14 @@ running first. Open http://localhost:3000.
 - Cart: Shopping cart management
 - Checkout: Multi-step checkout flow
 - Auth: Login and registration
-- Account: Customer order history
-- Admin: Staff order management
+- Account: Overview (editable name, read-only email, saved shipping address,
+  MFA setup), order history, support tickets
+- Admin: A responsive sidebar on desktop and a slide-in drawer on mobile
+  (`Frontend/src/components/admin/sidebar.tsx`), with role-aware links.
+  Pages: Orders, Tickets (status history + reason-gated transitions),
+  Products, Categories, Coupons, Customers, Reports, Settings, Audit log,
+  Team. The Team page gates the invite form and role dropdown to
+  SUPER_ADMIN; Admins see block/unblock for staff only.
 
 ## Technology Stack
 
@@ -144,6 +150,11 @@ running first. Open http://localhost:3000.
 - Refresh tokens are rotated on each use
 - CSRF protection for unsafe methods
 - Rate limiting on authentication endpoints
+- Blocking (`suspended`) is a method-aware write-guard
+  (`requireUnsuspended` in `Backend/src/middleware/auth.ts`): `GET`/`HEAD`/
+  `OPTIONS` pass through, every other method returns 403. Suspension does not
+  revoke sessions; demoting a SUPER_ADMIN does, so elevated access dies
+  immediately.
 
 ### Data Management
 
@@ -167,11 +178,34 @@ cd Backend
 bun test
 ```
 
-Integration suites are in `Backend/tests/integration/` and require
-`TEST_DATABASE_URL` and `TEST_REDIS_URL` pointing at disposable services. To run
-the integration suites, export those two variables before invoking
-`bunx vitest run tests/integration`. The test database and cache are disposable;
-do not point these tests at shared or production services.
+Integration suites are in `Backend/tests/integration/`. They **hard-refuse**
+any database that is not loopback (`localhost`/`127.0.0.1`) and not named
+`yourMate_test`, and any Redis that is not DB 15 — so they can never touch
+Neon or a shared service. Run them against local Docker instead:
+
+```bash
+# 1. Start local Postgres + Redis (the compose file ships as *.saved)
+docker compose -p yourmate-tests --env-file .superpowers/empty.env \
+  -f not.compose.dev.yml.saved up -d
+
+# 2. Create and migrate the test database
+docker exec yourMate_postgres psql -U yourMate -d yourMate_dev \
+  -c 'CREATE DATABASE "yourMate_test";'
+cd Backend
+DATABASE_URL="postgresql://yourMate:yourMate_dev_secret@localhost:5432/yourMate_test" \
+  bunx prisma migrate deploy
+
+# 3. Run the suites
+TEST_DATABASE_URL="postgresql://yourMate:yourMate_dev_secret@localhost:5432/yourMate_test" \
+TEST_REDIS_URL="redis://localhost:6379/15" npx vitest run tests/integration
+```
+
+Use `npx vitest`, not `bunx vitest`: under `bunx`, vitest intermittently fails
+to collect any suite ("No test suite found"), even for untouched files.
+Last verified run: 7 files, 55 tests, all passing.
+
+`.superpowers/empty.env` exists only to stop Docker Compose from parsing a
+malformed project `.env`; delete it once that file is fixed.
 
 ### Frontend Tests
 
@@ -182,18 +216,16 @@ bun test
 
 ## Known Limitations
 
-See the "Known limitations (honest)" section in `README.md`:
+`README.md` → "Known limitations (honest)" is the canonical list; do not duplicate
+it here. As of this writing it covers:
 
-- Real payments (simulated only)
-- Tax calculations
-- Coupons and discounts
-- Returns and refunds
-- Product reviews
-- Support tickets
-- Multi-tenancy
-- Real email service
-- MFA authentication (backend enforces `mfa_required` for enrolled accounts;
-  there is **no frontend UI** to enroll or complete MFA from the storefront)
+- Simulated payments (real Stripe requires `PAYMENT_PROVIDER=stripe` + a key)
+- Static shipping rates; no carrier quotes or tracking
+- Single configurable US tax rate (`US_TAX_RATE_BPS`); international orders untaxed
+- Console email unless `SMTP_HOST` / `MAIL_FROM` are configured
+- No multi-tenancy
+- Storefront cart does not survive a reload
+- Integration suites need disposable `TEST_DATABASE_URL` / `TEST_REDIS_URL`
 
 ## Integration Points
 

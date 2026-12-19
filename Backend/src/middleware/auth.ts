@@ -3,6 +3,7 @@ import { jwtVerify } from "jose";
 import { Role } from "@prisma/client";
 import { ForbiddenError, UnauthorizedError } from "../lib/errors.js";
 import { env } from "../config/env.js";
+import { prisma } from "../lib/prisma.js";
 
 export type AuthPrincipal = {
   userId: string;
@@ -109,3 +110,19 @@ export const requireAdmin: RequestHandler = requireRole(
 
 /** SUPER_ADMIN only (role assignment, deletion/PII erase, security config). */
 export const requireSuperAdmin: RequestHandler = requireRole(Role.SUPER_ADMIN);
+
+/**
+ * Method-aware write-guard: GET/HEAD/OPTIONS pass through for any user;
+ * every other method is rejected with 403 while the account is suspended.
+ * Suspended users may still read data, but writes (POST/PUT/DELETE/PATCH)
+ * are blocked with a clear message.
+ */
+export const requireUnsuspended: RequestHandler = async (req, res, next) => {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return next();
+  const principal = res.locals.auth as AuthPrincipal | undefined;
+  if (!principal) { next(new UnauthorizedError()); return; }
+  const user = await prisma.user.findUnique({ where: { id: principal.userId }, select: { suspended: true } });
+  if (!user) { next(new UnauthorizedError()); return; }
+  if (user.suspended) next(new ForbiddenError("Your account is suspended. You can view data but cannot make changes."));
+  else next();
+};

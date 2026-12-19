@@ -54,12 +54,12 @@ export const replyTicket = createApiThunk<
 
 export const transitionTicket = createApiThunk<
   AdminTicketDetailDto,
-  { id: string; to: AdminTicketStatus }
+  { id: string; to: AdminTicketStatus; reason: string }
 >(
   "adminTickets/transition",
-  async ({ id, to }, { rejectWithValue }) => {
+  async ({ id, to, reason }, { rejectWithValue }) => {
     try {
-      return await api.transitionTicket(id, to);
+      return await api.transitionTicket(id, { to, reason });
     } catch (error) {
       return rejectWithValue(toApiProblem(error));
     }

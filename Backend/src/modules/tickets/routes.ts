@@ -87,6 +87,11 @@ staffTicketRoutes.post("/:id/reply", validate(replySchema), async (req, res) => 
 
 /** Staff: move a ticket through its lifecycle. */
 staffTicketRoutes.post("/:id/transition", validate(ticketTransitionSchema), async (req, res) => {
-  const ticket = await transitionTicket(String(req.params.id), res.locals.validated.body);
+  const { userId } = res.locals.auth as AuthPrincipal;
+  const ticket = await transitionTicket(
+    String(req.params.id),
+    res.locals.validated.body,
+    { userId, ip: req.ip ?? req.socket.remoteAddress ?? null },
+  );
   res.status(200).json(ticket);
 });

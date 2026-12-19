@@ -38,6 +38,31 @@ export type RegisterInput = {
 
 export type AuthResponse = { user: PublicUser };
 
+/** Saved customer shipping address, as returned by the account API. */
+export type AddressDto = {
+  id: string;
+  fullName: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  phone: string | null;
+};
+
+/** Body to create or replace the customer's shipping address. */
+export type AddressInput = {
+  fullName: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  phone?: string;
+};
+
 /** Response from a login that requires an MFA challenge to be satisfied. */
 export type MfaChallengeResponse = { mfaRequired: true; challengeToken: string };
 
