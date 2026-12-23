@@ -351,3 +351,37 @@ With both servers running, use Playwright to confirm every fix: ticket detail lo
 - [ ] **Step 3: Push and report**
 
 Every commit already pushed per task. Report the branch head SHA and confirm the Vercel deployment must build from `feature/order-logs-ui` (or the branch merged to `main`) for Issues 1 and 5 to disappear in production.
+
+---
+
+## Outcome (as executed)
+
+All six issues and both features shipped on `feature/order-logs-ui`.
+
+**Root cause of three reports was deployment lag, not code.** Vercel builds
+`main` (`26f439b`), which predates the branch. Verified: `origin/main` has no
+`statusLogs` field and no `/account/address` route. Issues 1, 4 and 5 persist in
+production until the branch is deployed or merged.
+
+**Rulings taken:**
+
+- Coupon "delete" is a soft delete (`deletedAt`), purged opportunistically on
+  each list call since this build has no scheduler.
+- Self-role change is blocked server-side with `403`, not merely disabled in the
+  UI — a disabled control is not a security boundary.
+- Task 8 (global API error detail) found nothing to fix; `normalizeApiError`
+  already preserved the server's `detail`. No cosmetic commit was made.
+- Issue 4's defect was the discarded error message, not the request: the PATCH
+  already returned 200 on this branch.
+
+**Integration tests ran for the first time.** 7 files, 55 tests, all passing,
+against local Docker Postgres + Redis. Two stale assertions had to be fixed:
+one expected `role: "ADMIN"` to be rejected by the demo schema (it has been
+valid since `14acfbc`), and one matched an access token against
+`/^[\w-]+$/`, which a dotted JWT can never satisfy. Both were test bugs, not
+product bugs.
+
+**Verification caveat:** several browser checks failed initially and were
+harness bugs, not app bugs — the confirm button reads "Block" (not "Suspend"),
+the coupon create form is inline (not a dialog), and switching roles needs a
+fresh browser context.
