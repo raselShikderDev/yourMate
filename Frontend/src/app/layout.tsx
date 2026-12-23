@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Providers>{children}</Providers>
         <Script
           src="https://chattermate.ai/widget/v1/loader.js"
-          data-agent="agt_4500737ca3f50a63b3ad9c6e"
+          data-agent="agt_c4476c57c6d75b79015ab1a1"
           strategy="afterInteractive"
         />
       </body>
